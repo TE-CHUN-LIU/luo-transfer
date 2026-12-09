@@ -189,7 +189,12 @@ function showDone(j) {
   form.hidden = true; $('#done').hidden = false;
   $('#doneCode').textContent = `預約編號 ${j.code}`;
   $('#doneLegs').innerHTML = j.legs.map((l) => `<p><span class="tag">${({ dropoff: '送機', pickup: '接機', charter: '包車' })[l.service]}</span> ${l.service === 'pickup' ? '司機就位' : '上車'} ${fmt(l.pickup_at)}</p>`).join('');
-  $('#doneLine').href = cfg.lineUrl;
+  if (cfg.lineBasicId && !lineUserId) {
+    // 把預約編號傳進官方 LINE，之後確認通知就推得到這位客人
+    $('#doneLine').href = `https://line.me/R/oaMessage/${cfg.lineBasicId}/?${encodeURIComponent(`我的預約編號 ${j.code}`)}`;
+    $('#doneLine').textContent = '把預約編號傳到官方 LINE';
+    $('#doneHint').hidden = false;
+  } else $('#doneLine').href = cfg.lineUrl;
   history.pushState({ done: 1 }, '', '#done');
   scrollTo(0, 0);
 }

@@ -5,6 +5,7 @@ import { rest, exists, move } from '../lib/supa.js';
 import { push } from '../lib/line.js';
 import { ownerNew, customerReceived } from '../lib/messages.js';
 import { body } from '../lib/http.js';
+import { ownerId } from '../lib/owner.js';
 
 const code = () => 'LT' + randomBytes(4).toString('hex').toUpperCase().slice(0, 6);
 
@@ -41,7 +42,7 @@ export default async function handler(req, res) {
   } catch (e) {
     return res.status(500).json({ errors: ['系統忙線，請稍後再送一次，或直接來電'] });
   }
-  const owner = process.env.OWNER_USER_ID;
+  const owner = await ownerId();
   const notes = [];
   if (owner) notes.push(push(owner, [{ type: 'text', text: ownerNew(rows, warns) }]));
   if (data.line_user_id) notes.push(push(data.line_user_id, [{ type: 'text', text: customerReceived(rows) }]));

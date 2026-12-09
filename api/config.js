@@ -5,5 +5,6 @@ export default function handler(req, res) {
     liffId: process.env.LIFF_ID || '',
     ownerPhone: process.env.OWNER_PHONE || '0906800735',
     lineUrl: process.env.LINE_URL || 'https://lin.ee/WhIHjBQ',
+    lineBasicId: process.env.LINE_BASIC_ID || '',
   });
 }
