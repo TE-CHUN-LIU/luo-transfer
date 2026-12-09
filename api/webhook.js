@@ -11,6 +11,36 @@ import { memberToken, touchMember } from '../lib/member.js';
 export const config = { api: { bodyParser: false } };
 
 const PHONE = () => process.env.OWNER_PHONE || '0906800735';
+const PHONE2 = () => process.env.OWNER_PHONE2 || '0982686494';
+const BASIC = () => process.env.LINE_BASIC_ID || '@424gsewf';
+const SHARE_URL = () => `https://line.me/R/nv/recommendOA/${BASIC()}`;
+const dash = (p) => p.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1-$2-$3');
+function contactCard(text) {
+  return {
+    type: 'template', altText: '聯絡羅先生',
+    template: {
+      type: 'buttons', text: text.slice(0, 160),
+      actions: [
+        { type: 'uri', label: `打 ${dash(PHONE())}`, uri: `tel:${PHONE()}` },
+        { type: 'uri', label: `打 ${dash(PHONE2())}`, uri: `tel:${PHONE2()}` },
+        { type: 'uri', label: '分享給朋友', uri: SHARE_URL() },
+        { type: 'uri', label: '線上預約', uri: BOOK_URL() },
+      ],
+    },
+  };
+}
+function shareCard() {
+  return {
+    type: 'template', altText: '把羅先生機場接送分享給朋友',
+    template: {
+      type: 'buttons', text: '有朋友要出國或接機嗎？\n按下面選朋友或群組，就能把這個官方帳號傳給他。',
+      actions: [
+        { type: 'uri', label: '選朋友分享', uri: SHARE_URL() },
+        { type: 'uri', label: '線上預約', uri: BOOK_URL() },
+      ],
+    },
+  };
+}
 const BOOK_URL = () => (process.env.LIFF_ID ? `https://liff.line.me/${process.env.LIFF_ID}` : `${SITE()}/`);
 const same = (a, b) => { const h = (x) => createHash('sha256').update(String(x)).digest(); return timingSafeEqual(h(a), h(b)); };
 
@@ -32,7 +62,8 @@ export const ANSWERS = {
   '價目': () => [{ type: 'text', text: '車資依上下車地點、車型、時段計算。\n線上預約填好地址送出，司機會回覆報價，確認後才算成立。' }],
   '車型': () => [{ type: 'text', text: '車型：賓士 10 人座\n最多可載 9 位乘客，全家出國、大件行李、高爾夫球袋都放得下。\n兒童座椅可加裝，預約時選即可。' }],
   '須知': () => [{ type: 'text', text: '1. 送機：國際線建議起飛前 2.5 小時到機場，國內線 1 小時。\n2. 接機：司機會留意班機落地時間，延誤也會等。\n3. 凌晨班機請特別確認日期，00:00 之後算隔天。\n4. 班機改時間請直接在這裡傳訊息。' }],
-  '聯絡': () => [bookButton(`羅先生 ${PHONE()}\n也可以直接在這裡留言。`)],
+  '聯絡': () => [contactCard('羅先生 兩支電話都可以打，也可以直接在這裡留言。')],
+  '分享': () => [shareCard()],
 };
 
 function match(text) {
@@ -43,6 +74,7 @@ function match(text) {
   if (/車型|幾人|行李/.test(s)) return '車型';
   if (/須知|注意|延誤/.test(s)) return '須知';
   if (/電話|聯絡/.test(s)) return '聯絡';
+  if (/分享|推薦|介紹給/.test(s)) return '分享';
   return null;
 }
 
