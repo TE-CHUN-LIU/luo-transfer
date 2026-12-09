@@ -25,7 +25,7 @@ for (const [n, v] of [['bag_l', '1'], ['bag_m', '0'], ['bag_s', '0']]) opts($(`[
 function drawKids() {
   const n = Number($('[name=child_seat]').value); const box = $('#kids');
   const old = $$('select', box).map((x) => x.value);
-  box.innerHTML = Array.from({ length: n }, (_, i) => `<label>第 ${i + 1} 位孩子年齡<select name="kid_age">${KID_AGES.map((a) => `<option${a === (old[i] || '2歲') ? ' selected' : ''}>${a}</option>`).join('')}</select><small class="stype"></small></label>`).join('');
+  box.innerHTML = Array.from({ length: n }, (_, i) => `<label>孩子 ${i + 1} 年齡<select name="kid_age">${KID_AGES.map((a) => `<option${a === (old[i] || '2歲') ? ' selected' : ''}>${a}</option>`).join('')}</select><small class="stype"></small></label>`).join('');
   $('#kidHint').hidden = !n; kidTypes();
 }
 function kidTypes() { $$('#kids label').forEach((l) => { $('.stype', l).textContent = `準備：${seatType($('select', l).value)}`; }); }
@@ -145,7 +145,7 @@ function priceHtml(legs) {
   const e = estimatePrice(priceInput(legs));
   const rows = e.lines.map(([k, v]) => `<div class="prow"><span>${k}</span><b>${money(v)}</b></div>`).join('');
   const q = e.quote.map((x) => `<div class="prow"><span>${x}</span><b>司機報價</b></div>`).join('');
-  const tot = e.total != null ? `<div class="prow tot"><span>參考車資</span><b>${money(e.total)}</b></div>` : '';
+  const tot = e.total != null ? `<div class="prow tot"><span>合計</span><b>${money(e.total)}</b></div>` : '';
   const rush = e.rush ? `<p class="hint">出發不到 ${PRICE.rushHours} 小時算臨時預約，可能加收 ${PRICE.rushAdd} 元，司機確認時會說明。</p>` : '';
   return `<h2 style="margin-top:14px">參考車資</h2>${rows}${q}${tot}${rush}<p class="hint">付款：${$('[name=pay_method]:checked').value}。金額以司機確認為準。</p>`;
 }

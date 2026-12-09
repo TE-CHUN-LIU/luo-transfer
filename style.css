@@ -83,3 +83,4 @@ input[type=datetime-local]{min-width:0;-webkit-appearance:none;appearance:none}
 .prow.tot{border:0;font-size:18px;color:var(--gold,#e8c36a)}
 .prow b{white-space:nowrap}
 #kids small.stype{display:block;margin-top:4px;color:var(--gold,#e8c36a);font-size:13px}
+.kidgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.grid3{align-items:end}
