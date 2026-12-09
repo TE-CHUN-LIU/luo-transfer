@@ -110,7 +110,7 @@
   </section>
 
   <section class="card summary" id="sum"></section>
-  <label class="chk ack"><input type="checkbox" name="ack_price" id="ackPrice"> 我了解畫面上的金額只是參考，<b>車資以司機確認後的報價為準</b>（距離、山區、假期都會影響價格）。</label>
+  <label class="chk ack" id="ackWrap"><input type="checkbox" name="ack_price" id="ackPrice"> 我了解畫面上的金額只是參考，<b>車資以司機確認後的報價為準</b>（距離、山區、假期都會影響價格）。</label>
   <p class="err" id="err" role="alert"></p>
   <button class="btn gold big" id="go" type="submit">確認時間，送出預約</button>
   <p class="fine">送出後司機會回覆報價，您同意後才算成立。<br>您傳送的資料只有司機看得到，不會給其他客人。</p>
@@ -118,6 +118,7 @@
 
 <section class="card done" id="done" hidden>
   <h2>預約已送出</h2>
+  <div class="pwarn done-warn"><b class="pw1">車資以司機報價為準</b><span>司機核對後會回覆實際金額，您同意後才算成立。</span></div>
   <p class="code" id="doneCode"></p>
   <div id="doneLegs"></div>
   <p>司機核對截圖後會傳「預約確認」給您。<br>班機有異動，請直接在官方 LINE 留言或來電。</p>
@@ -126,6 +127,23 @@
   <p class="fine" id="doneHint" hidden>按一下會自動帶入預約編號，送出後確認通知就會傳到 LINE。</p>
 </section>
 </main>
+
+<div class="modal psheet" id="priceSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="psTitle">
+    <p class="pskicker">送出前請看一下</p>
+    <h3 id="psTitle" class="psbig">車資以<br>司機報價為準</h3>
+    <p class="psamt" id="psAmt"></p>
+    <ul class="pslist">
+      <li>網頁上的金額只是參考，不是報價</li>
+      <li>距離、山區、連續假期都會影響價格</li>
+      <li>司機回覆實際金額，您同意後預約才成立</li>
+    </ul>
+    <div class="row">
+      <button class="btn line" id="psBack" type="button">回去看看</button>
+      <button class="btn gold" id="psGo" type="button">我了解，送出</button>
+    </div>
+  </div>
+</div>
 
 <div class="modal" id="confirm" hidden>
   <div class="sheet">

@@ -133,6 +133,8 @@ function refresh() {
   });
   $('#sum').innerHTML = rows.length ? `<h2>你填的時間</h2>${rows.join('')}<p class="hint">日期和星期幾請再看一次，凌晨班機最容易填錯天。</p>${priceHtml(legs)}` : '';
   $('#sum').hidden = !rows.length;
+  const tb = $('#sum .tot b[data-to]'); if (tb) countUp(tb); else lastTotal = null;
+  $('#ackWrap')?.classList.toggle('need', !$('#ackPrice').checked && rows.length > 0);
 }
 
 function priceInput(legs) {
@@ -142,13 +144,24 @@ function priceInput(legs) {
     stop_near: $('[name=stop_near]:checked').value === 'near', pay: $('[name=pay_method]:checked').value,
   };
 }
+let lastEst = null; let lastTotal = null;
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function countUp(el) {
+  const to = Number(el.dataset.to); const suf = el.dataset.suf || '';
+  if (calm() || to === lastTotal) { lastTotal = to; return; }
+  const from = lastTotal ?? 0; lastTotal = to; const t0 = performance.now(); const dur = 700;
+  const tick = (t) => { const k = Math.min(1, (t - t0) / dur); const v = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); el.textContent = money(v) + suf; if (k < 1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  const row = el.closest('.tot'); row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+}
 function priceHtml(legs) {
   const e = estimatePrice(priceInput(legs));
   const rows = e.lines.map(([k, v]) => `<div class="prow"><span>${k}</span><b>${v < 0 ? `-${money(-v)}` : money(v)}</b></div>`).join('');
   const q = e.quote.map((x) => `<div class="prow"><span>${x}</span><b>司機報價</b></div>`).join('');
-  const tot = e.total != null ? `<div class="prow tot"><span>${e.from ? '最低' : '預估'}</span><b>${money(e.total)}${e.from ? ' 起' : ''}</b></div>` : '';
+  const tot = e.total != null ? `<div class="prow tot"><span>${e.from ? '最低參考' : '參考'}</span><b data-to="${e.total}" data-suf="${e.from ? ' 起' : ''}">${money(e.total)}${e.from ? ' 起' : ''}</b></div>` : '';
   const rush = e.notes.map((n) => `<p class="hint">${n}</p>`).join('');
-  return `<h2 style="margin-top:14px">參考車資</h2><p class="pwarn">只是參考，不是報價。實際車資依距離、是否爬山、假期，<b>以司機確認後的報價為準</b>。</p>${rows}${q}${tot}${rush}<p class="hint">付款：${$('[name=pay_method]:checked').value}。</p>`;
+  lastEst = e;
+  return `<h2 style="margin-top:14px">參考車資 <span class="pbadge">參考價，不是報價</span></h2><div class="pwarn"><b class="pw1">車資以司機報價為準</b><span>距離、山區、連續假期都會影響價格，送出後司機會回覆實際金額。</span></div>${rows}${q}${tot}${rush}<p class="hint">付款：${$('[name=pay_method]:checked').value}。</p>`;
 }
 
 form.addEventListener('input', (e) => {
@@ -270,7 +283,28 @@ function showDone(j) {
 }
 window.addEventListener('popstate', () => { if (!location.hash.includes('done')) { $('#done').hidden = true; form.hidden = false; } });
 
-form.addEventListener('submit', (e) => { e.preventDefault(); send(false); });
+function nudgeAck() {
+  const w = $('#ackWrap'); w.classList.remove('shake'); void w.offsetWidth; w.classList.add('shake', 'need');
+  w.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' });
+  $('#err').textContent = '請先勾選「車資以司機確認後的報價為準」。';
+}
+function showPriceSheet() {
+  const e = lastEst;
+  $('#psAmt').textContent = e && e.total != null ? `網頁參考 ${money(e.total)}${e.from ? ' 起' : ''}` : '這趟由司機報價';
+  $('#priceSheet').hidden = false;
+  requestAnimationFrame(() => $('#priceSheet').classList.add('open'));
+}
+function hidePriceSheet() { $('#priceSheet').classList.remove('open'); setTimeout(() => { $('#priceSheet').hidden = true; }, calm() ? 0 : 250); }
+$('#psBack').addEventListener('click', () => { hidePriceSheet(); $('#sum').scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' }); });
+$('#psGo').addEventListener('click', () => { hidePriceSheet(); send(false); });
+$('#priceSheet').addEventListener('click', (e) => { if (e.target.id === 'priceSheet') hidePriceSheet(); });
+$('#ackPrice').addEventListener('change', () => { $('#ackWrap').classList.toggle('need', !$('#ackPrice').checked); if ($('#ackPrice').checked && /勾選/.test($('#err').textContent)) $('#err').textContent = ''; });
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!$('#ackPrice').checked) { nudgeAck(); return; }
+  showPriceSheet();
+});
 
 // ---------- 設定／LINE 內開啟 ----------
 (async () => {
