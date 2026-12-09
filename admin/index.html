@@ -41,11 +41,16 @@
     <section id="lineWarn" class="card warn" hidden></section>
 
     <div id="tab-cal" class="tab">
-      <div class="weekbar">
-        <button class="btn line sm" id="prevW" aria-label="上一週">上一週</button>
-        <strong id="wlabel"></strong>
-        <button class="btn line sm" id="nextW" aria-label="下一週">下一週</button>
+      <div class="viewseg" role="tablist" aria-label="檢視方式">
+        <button data-view="day">日</button><button data-view="week">週</button><button data-view="month">月</button>
       </div>
+      <div class="weekbar">
+        <button class="btn line sm" id="prevW">上一週</button>
+        <strong id="wlabel"></strong>
+        <button class="btn line sm" id="nextW">下一週</button>
+      </div>
+      <button class="btn line sm" id="todayBtn" hidden>回到今天</button>
+      <div class="month" id="month" hidden></div>
       <div class="strip" id="strip"></div>
       <div id="agenda"></div>
       <p class="fine legend"><i class="lg prep"></i>出發準備　<i class="lg go"></i>接人／就位　<i class="lg busy"></i>車子佔用　<i class="lg bad"></i>撞期</p>

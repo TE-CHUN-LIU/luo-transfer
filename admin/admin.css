@@ -89,3 +89,20 @@ body.lock{overflow:hidden}
 .drawer .hint{font-size:16px}
 .drawer input,.drawer textarea{font-size:18px}
 .mem{margin-bottom:10px}.mem .acts{margin-top:10px}
+/* 日／週／月切換 */
+.viewseg{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 0 10px}
+.viewseg button{background:var(--card);color:var(--ink);border:0;font-size:18px;min-height:50px;font-weight:700;cursor:pointer}
+.viewseg button+button{border-left:1px solid var(--line)}
+.viewseg button[aria-selected=true]{background:var(--gold);color:#121212}
+#todayBtn{display:block;margin:0 auto 12px;min-height:44px}
+#todayBtn[hidden]{display:none}
+.month{margin-bottom:16px}
+.mhead,.mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mhead span{text-align:center;color:var(--mute);font-size:14px;padding:4px 0}
+.mday{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;min-height:64px;padding:6px 2px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);text-decoration:none}
+.mday b{font-size:18px}
+.mday i{font-style:normal;font-size:13px;color:#121212;background:var(--gold);border-radius:6px;padding:0 5px;white-space:nowrap}
+.mday.out{opacity:.35}
+.mday.today{border-color:var(--gold);border-width:2px}
+.mday.hasbad i{background:var(--red);color:#fff}
+h3.mlist{font-size:17px;color:var(--gold);margin:4px 0 8px}

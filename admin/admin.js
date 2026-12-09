@@ -6,7 +6,18 @@ const hm = (ms) => taipeiParts(ms).hm;
 const DAY = 86400_000;
 const STATUS = { pending: '待確認', confirmed: '已確認', done: '已完成', cancelled: '已取消' };
 
-let state = { list: [], conflicts: [], weekStart: startOfWeek(Date.now()), tab: 'cal' };
+const VIEWS = ['day', 'week', 'month'];
+const qs0 = new URLSearchParams(location.search);
+let state = { list: [], conflicts: [], weekStart: startOfWeek(Date.now()), tab: 'cal',
+  view: VIEWS.includes(qs0.get('v')) ? qs0.get('v') : (sessionStorage.getItem('lt:view') || 'week'),
+  anchor: dayStart(qs0.get('d') ? new Date(`${qs0.get('d')}T12:00:00+08:00`).getTime() : Date.now()), range: null };
+if (!VIEWS.includes(state.view)) state.view = 'week';
+
+function dayStart(ms) { return new Date(`${taipeiParts(ms).ymd}T00:00:00+08:00`).getTime(); }
+function monthStart(ms) { const p = taipeiParts(ms); return new Date(`${p.ymd.slice(0, 7)}-01T00:00:00+08:00`).getTime(); }
+function addMonths(ms, n) { const p = taipeiParts(ms); let y = Number(p.ymd.slice(0, 4)), m = Number(p.ymd.slice(5, 7)) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return new Date(`${y}-${String(m + 1).padStart(2, '0')}-01T00:00:00+08:00`).getTime(); }
+// 資料抓取範圍：涵蓋目前檢視的整個月份前後各一週
+function wantRange() { const ms = monthStart(state.anchor); return [ms - 14 * DAY, addMonths(ms, 1) + 14 * DAY]; }
 
 function startOfWeek(ms) {
   const p = taipeiParts(ms); const d = new Date(`${p.ymd}T00:00:00+08:00`).getTime();
@@ -43,7 +54,7 @@ $('#lf').addEventListener('submit', async (e) => {
 $('#logout').addEventListener('click', async (e) => { e.preventDefault(); await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"logout":1}' }); showLogin(); });
 
 async function load() {
-  const from = state.weekStart - 14 * DAY, to = state.weekStart + 60 * DAY;
+  const [from, to] = wantRange(); state.range = [from, to];
   const j = await api(`/api/admin?from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}`);
   state.list = j.list; state.conflicts = j.conflicts;
   $('#pcount').textContent = j.pending || '';
@@ -83,22 +94,65 @@ function card(b, bad) {
   </a>`;
 }
 
+const byDay = (d) => state.list.filter((b) => taipeiParts(b.plan.prepAt).ymd === taipeiParts(d).ymd).sort((x, y) => x.plan.prepAt - y.plan.prepAt);
+const live = (arr) => arr.filter((b) => b.status !== 'cancelled');
+
+function dayBlock(d, bad, today) {
+  const p = taipeiParts(d); const items = byDay(d);
+  return `<section class="dayblock" id="d-${p.ymd}"><h3>${p.m}/${p.d}（${p.wd}）${p.ymd === today ? '<em>今天</em>' : ''}</h3>${items.length ? items.map((b) => card(b, bad.has(b.code))).join('') : '<p class="empty">沒有車程</p>'}</section>`;
+}
+
 function renderCal() {
-  const ws = state.weekStart; const bad = badSet();
-  const days = Array.from({ length: 7 }, (_, i) => ws + i * DAY);
-  const a = taipeiParts(ws), z = taipeiParts(ws + 6 * DAY);
-  $('#wlabel').textContent = `${a.m}/${a.d} – ${z.m}/${z.d}`;
-  const today = taipeiParts(Date.now()).ymd;
-  const byDay = (d) => state.list.filter((b) => taipeiParts(b.plan.prepAt).ymd === taipeiParts(d).ymd).sort((x, y) => x.plan.prepAt - y.plan.prepAt);
-  $('#strip').innerHTML = days.map((d) => {
-    const p = taipeiParts(d); const n = byDay(d).filter((b) => b.status !== 'cancelled');
-    const hasBad = n.some((b) => bad.has(b.code));
-    return `<a href="#d-${p.ymd}" class="day${p.ymd === today ? ' today' : ''}${hasBad ? ' hasbad' : ''}"><small>週${p.wd}</small><b>${p.d}</b><i>${n.length ? `${n.length} 趟` : ''}</i></a>`;
-  }).join('');
-  $('#agenda').innerHTML = days.map((d) => {
-    const p = taipeiParts(d); const items = byDay(d);
-    return `<section class="dayblock" id="d-${p.ymd}"><h3>${p.m}/${p.d}（${p.wd}）${p.ymd === today ? '<em>今天</em>' : ''}</h3>${items.length ? items.map((b) => card(b, bad.has(b.code))).join('') : '<p class="empty">沒有車程</p>'}</section>`;
-  }).join('');
+  const bad = badSet(); const today = taipeiParts(Date.now()).ymd; const v = state.view;
+  document.querySelectorAll('.viewseg button').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.view === v)));
+  const unit = { day: '天', week: '週', month: '個月' }[v];
+  $('#prevW').textContent = `上一${unit === '個月' ? '個月' : unit}`; $('#nextW').textContent = `下一${unit === '個月' ? '個月' : unit}`;
+  $('#strip').hidden = v !== 'week'; $('#month').hidden = v !== 'month';
+  let showToday;
+  if (v === 'day') {
+    const p = taipeiParts(state.anchor);
+    $('#wlabel').textContent = `${p.m}/${p.d}（${p.wd}）${p.ymd === today ? '今天' : ''}`;
+    $('#agenda').innerHTML = dayBlock(state.anchor, bad, today);
+    showToday = p.ymd !== today;
+  } else if (v === 'week') {
+    const ws = startOfWeek(state.anchor);
+    const days = Array.from({ length: 7 }, (_, i) => ws + i * DAY);
+    const a = taipeiParts(ws), z = taipeiParts(ws + 6 * DAY);
+    $('#wlabel').textContent = `${a.m}/${a.d} – ${z.m}/${z.d}`;
+    $('#strip').innerHTML = days.map((d) => {
+      const p = taipeiParts(d); const n = live(byDay(d)); const hasBad = n.some((b) => bad.has(b.code));
+      return `<a href="?tab=cal&v=day&d=${p.ymd}" data-goday="${p.ymd}" class="day${p.ymd === today ? ' today' : ''}${hasBad ? ' hasbad' : ''}"><small>週${p.wd}</small><b>${p.d}</b><i>${n.length ? `${n.length} 趟` : ''}</i></a>`;
+    }).join('');
+    $('#agenda').innerHTML = days.map((d) => dayBlock(d, bad, today)).join('');
+    showToday = !days.some((d) => taipeiParts(d).ymd === today);
+  } else {
+    const ms = monthStart(state.anchor); const me = addMonths(ms, 1); const p0 = taipeiParts(ms);
+    $('#wlabel').textContent = `${p0.ymd.slice(0, 4)} 年 ${p0.m} 月`;
+    const gs = startOfWeek(ms); const cells = [];
+    for (let d = gs; d < me || cells.length % 7; d += DAY) cells.push(d);
+    $('#month').innerHTML = '<div class="mhead">' + '一二三四五六日'.split('').map((w) => `<span>${w}</span>`).join('') + '</div><div class="mgrid">' + cells.map((d) => {
+      const p = taipeiParts(d); const n = live(byDay(d)); const out = d < ms || d >= me; const hasBad = n.some((b) => bad.has(b.code));
+      return `<a href="?tab=cal&v=day&d=${p.ymd}" data-goday="${p.ymd}" class="mday${out ? ' out' : ''}${p.ymd === today ? ' today' : ''}${n.length ? ' has' : ''}${hasBad ? ' hasbad' : ''}"><b>${p.d}</b>${n.length ? `<i>${n.length} 趟</i>` : ''}</a>`;
+    }).join('') + '</div>';
+    const withTrips = []; for (let d = ms; d < me; d += DAY) if (byDay(d).length) withTrips.push(d);
+    $('#agenda').innerHTML = withTrips.length ? `<h3 class="mlist">這個月的車程</h3>${withTrips.map((d) => dayBlock(d, bad, today)).join('')}` : '<p class="empty">這個月沒有車程</p>';
+    showToday = taipeiParts(ms).ymd.slice(0, 7) !== today.slice(0, 7);
+  }
+  $('#todayBtn').hidden = !showToday;
+}
+
+function setCal(patch, push = true) {
+  Object.assign(state, patch);
+  try { sessionStorage.setItem('lt:view', state.view); } catch {}
+  const q = `?tab=cal&v=${state.view}&d=${taipeiParts(state.anchor).ymd}`;
+  if (push) history.pushState({ tab: 'cal' }, '', q); else history.replaceState(history.state, '', q);
+  const [f, t] = wantRange();
+  if (state.range && (f < state.range[0] || t > state.range[1])) reloadList().catch(() => {}); else renderCal();
+}
+function step(n) {
+  const a = state.anchor;
+  const next = state.view === 'day' ? a + n * DAY : state.view === 'week' ? a + n * 7 * DAY : addMonths(a, n);
+  setCal({ anchor: dayStart(next + 3 * 3600_000) }, false); // 換日換週不塞進返回紀錄，返回直接回上一頁
 }
 
 function renderLists() {
@@ -135,8 +189,14 @@ document.querySelector('.tabs').addEventListener('click', (e) => {
   const t = e.target.closest('button')?.dataset.tab; if (!t || t === state.tab) return;
   state.tab = t; history.pushState({ tab: t }, '', `?tab=${t}`); render();
 });
-$('#prevW').addEventListener('click', () => { state.weekStart -= 7 * DAY; renderCal(); });
-$('#nextW').addEventListener('click', () => { state.weekStart += 7 * DAY; renderCal(); });
+$('#prevW').addEventListener('click', () => step(-1));
+$('#nextW').addEventListener('click', () => step(1));
+$('#todayBtn').addEventListener('click', () => setCal({ anchor: dayStart(Date.now()) }, false));
+document.querySelectorAll('.viewseg button').forEach((b) => b.addEventListener('click', () => { if (b.dataset.view !== state.view) setCal({ view: b.dataset.view }); }));
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-goday]'); if (!a) return;
+  e.preventDefault(); setCal({ view: 'day', anchor: new Date(`${a.dataset.goday}T00:00:00+08:00`).getTime() });
+});
 state.tab = new URLSearchParams(location.search).get('tab') || 'cal';
 
 // ---------- 單筆明細 ----------
@@ -256,7 +316,7 @@ function drawDetail({ booking: b, photos, siblings }) {
 }
 
 async function reloadList() {
-  const from = state.weekStart - 14 * DAY, to = state.weekStart + 60 * DAY;
+  const [from, to] = wantRange(); state.range = [from, to];
   const j = await api(`/api/admin?from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}`);
   state.list = j.list; state.conflicts = j.conflicts; $('#pcount').textContent = j.pending || ''; render();
 }
@@ -266,7 +326,10 @@ $('#dclose').addEventListener('click', () => { if (history.state?.b) history.bac
 $('#drawer').addEventListener('click', (e) => { if (e.target.id === 'drawer') $('#dclose').click(); });
 $('#viewer').addEventListener('click', () => { $('#viewer').hidden = true; });
 window.addEventListener('popstate', () => {
-  state.tab = new URLSearchParams(location.search).get('tab') || 'cal';
+  const q = new URLSearchParams(location.search);
+  state.tab = q.get('tab') || 'cal';
+  if (VIEWS.includes(q.get('v'))) state.view = q.get('v');
+  if (q.get('d')) state.anchor = new Date(`${q.get('d')}T00:00:00+08:00`).getTime();
   const b = /#b=([A-Z0-9-]+)/.exec(location.hash);
   if (b) openDetail(b[1], false); else closeDetail();
   render();
