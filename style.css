@@ -122,3 +122,4 @@ input[type=datetime-local]{min-width:0;-webkit-appearance:none;appearance:none}
 @keyframes popIn{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
 @keyframes slideUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.pwarn,.pwarn::after,.pbadge,.chk.ack.need,.chk.ack.shake,.prow.tot.flash,.psheet.open .psbig,.psheet.open .pslist li{animation:none!important}.pslist li{opacity:1}.psheet,.psheet .sheet{transition:none}}
+.chk.ack span{flex:1;line-height:1.6}.chk.ack b{color:var(--gold)}
