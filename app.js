@@ -93,6 +93,13 @@ function refresh() {
 
 form.addEventListener('input', (e) => {
   if (e.target.name === 'address') autoArea(e.target.closest('.leg'));
+  // 回程地址沒自己改過就跟著去程
+  if (e.target.closest('#leg0') && ['address', 'area'].includes(e.target.name)) {
+    const t = $(`#leg1 [name=${e.target.name}]`);
+    if (!t.dataset.own) t.value = e.target.value;
+    if (e.target.name === 'address') { const ta = $('#leg1 [name=area]'); if (!ta.dataset.own) ta.value = $('#leg0 [name=area]').value; }
+  }
+  if (e.target.closest('#leg1') && ['address', 'area'].includes(e.target.name)) e.target.dataset.own = '1';
   refresh();
 });
 form.addEventListener('change', (e) => { if (e.target.name === 'service' || e.target.id === 'roundTrip') layout(); else refresh(); });
