@@ -85,7 +85,7 @@ function renderNext() {
   const leftTxt = left <= 0 ? '現在就該出發準備' : left < DAY ? `還有 ${Math.floor(left / 3600_000)} 小時 ${Math.floor((left % 3600_000) / 60_000)} 分` : `還有 ${Math.floor(left / DAY)} 天`;
   el.hidden = false;
   el.innerHTML = `<div class="nlabel">下一趟</div><div class="nmain"><b>${fmt(nx.plan.prepAt)}</b> 出發準備　<span class="${left < 3 * 3600_000 ? 'urgent' : ''}">${leftTxt}</span></div>
-    <div class="nsub">${SERVICE_LABEL[nx.service]}｜${esc(nx.name)}｜${nx.service === 'pickup' ? `${hm(nx.plan.pickupAt)} 機場就位` : `${hm(nx.plan.pickupAt)} 到點接人`}　<a href="#b=${nx.code}" data-open="${nx.code}">看明細</a></div>`;
+    <div class="nsub">${chip(nx)}${SERVICE_LABEL[nx.service]}｜${esc(nx.name)}｜${nx.service === 'pickup' ? `${hm(nx.plan.pickupAt)} 機場就位` : `${hm(nx.plan.pickupAt)} 到點接人`}　<a href="#b=${nx.code}" data-open="${nx.code}">看明細</a></div>`;
 }
 
 // ---------- 行事曆（週）----------
