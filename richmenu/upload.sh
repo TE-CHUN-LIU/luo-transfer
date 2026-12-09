@@ -10,7 +10,7 @@ import json,sys
 site,phone=sys.argv[1:]
 basic=__import__('os').environ.get('BASIC','@424gsewf')
 B=[(0,0,833,843),(833,0,834,843),(1667,0,833,843),(0,843,625,843),(625,843,625,843),(1250,843,625,843),(1875,843,625,843)]
-acts=[{"type":"uri","label":"線上預約","uri":site},{"type":"postback","label":"我的預約","data":"kw:我的預約"},{"type":"uri","label":"直接來電","uri":"tel:"+phone},
+acts=[{"type":"uri","label":"線上預約","uri":site},{"type":"postback","label":"我的預約","data":"kw:我的預約"},{"type":"postback","label":"打給司機","data":"kw:聯絡"},
       {"type":"postback","label":"車型介紹","data":"kw:車型"},{"type":"postback","label":"車資說明","data":"kw:價目"},{"type":"postback","label":"接送須知","data":"kw:須知"},
       {"type":"uri","label":"分享好友","uri":"https://line.me/R/nv/recommendOA/"+basic}]
 areas=[{"bounds":{"x":b[0],"y":b[1],"width":b[2],"height":b[3]},"action":a} for b,a in zip(B,acts)]

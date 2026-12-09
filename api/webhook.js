@@ -13,6 +13,7 @@ export const config = { api: { bodyParser: false } };
 const PHONE = () => process.env.OWNER_PHONE || '0906800735';
 const PHONE2 = () => process.env.OWNER_PHONE2 || '0982686494';
 const BASIC = () => process.env.LINE_BASIC_ID || '@424gsewf';
+const CALL_URL = () => process.env.LINE_CALL_URL || 'https://lin.ee/OeWyPu8';
 const SHARE_URL = () => `https://line.me/R/nv/recommendOA/${BASIC()}`;
 const dash = (p) => p.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1-$2-$3');
 function contactCard(text) {
@@ -21,10 +22,10 @@ function contactCard(text) {
     template: {
       type: 'buttons', text: text.slice(0, 160),
       actions: [
+        { type: 'uri', label: 'LINE 免費通話', uri: CALL_URL() },
         { type: 'uri', label: `打 ${dash(PHONE())}`, uri: `tel:${PHONE()}` },
         { type: 'uri', label: `打 ${dash(PHONE2())}`, uri: `tel:${PHONE2()}` },
         { type: 'uri', label: '分享給朋友', uri: SHARE_URL() },
-        { type: 'uri', label: '線上預約', uri: BOOK_URL() },
       ],
     },
   };
@@ -62,7 +63,7 @@ export const ANSWERS = {
   '價目': () => [{ type: 'text', text: '車資依上下車地點、車型、時段計算。\n線上預約填好地址送出，司機會回覆報價，確認後才算成立。' }],
   '車型': () => [{ type: 'text', text: '車型：賓士 10 人座\n最多可載 9 位乘客，全家出國、大件行李、高爾夫球袋都放得下。\n兒童座椅可加裝，預約時選即可。' }],
   '須知': () => [{ type: 'text', text: '1. 送機：國際線建議起飛前 2.5 小時到機場，國內線 1 小時。\n2. 接機：司機會留意班機落地時間，延誤也會等。\n3. 凌晨班機請特別確認日期，00:00 之後算隔天。\n4. 班機改時間請直接在這裡傳訊息。' }],
-  '聯絡': () => [contactCard('羅先生 兩支電話都可以打，也可以直接在這裡留言。')],
+  '聯絡': () => [contactCard('可以用 LINE 免費通話，也可以打手機。\n司機開車沒接到，請直接在這裡留言。')],
   '分享': () => [shareCard()],
 };
 
