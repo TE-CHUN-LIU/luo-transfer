@@ -17,6 +17,6 @@ PY
 )
 id=$(curl -s -X POST https://api.line.me/v2/bot/richmenu -H "Authorization: Bearer $LINE_TOKEN" -H 'Content-Type: application/json' -d "$body" | python3 -c 'import sys,json;print(json.load(sys.stdin)["richMenuId"])')
 curl -s -X POST "https://api-data.line.me/v2/bot/richmenu/$id/content" -H "Authorization: Bearer $LINE_TOKEN" -H 'Content-Type: image/jpeg' --data-binary @richmenu.jpg >/dev/null
-curl -s -X POST "https://api.line.me/v2/bot/user/all/richmenu/$id" -H "Authorization: Bearer $LINE_TOKEN" >/dev/null
+curl -s -X POST "https://api.line.me/v2/bot/user/all/richmenu/$id" -H "Authorization: Bearer $LINE_TOKEN" -H "Content-Length: 0" >/dev/null
 echo "預設選單：$id"
 curl -s https://api.line.me/v2/bot/user/all/richmenu -H "Authorization: Bearer $LINE_TOKEN"; echo

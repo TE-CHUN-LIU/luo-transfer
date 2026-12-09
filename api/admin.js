@@ -5,8 +5,10 @@ import { push, lineReady } from '../lib/line.js';
 import { plan, conflicts } from '../lib/plan.js';
 import { customerConfirmed } from '../lib/messages.js';
 import { body } from '../lib/http.js';
+import { estimate } from '../lib/eta.js';
+import { departGuess } from './eta.js';
 
-const COLS = 'code,created_at,status,service,trip_group,leg,name,phone,line_user_id,flight_no,flight_kind,airport,flight_time,start_at,end_at,address,area,passengers,luggage,child_seat,car_type,note,photos,travel_min,pickup_at,owner_note,is_sample';
+const COLS = 'eta_source,eta_km,code,created_at,status,service,trip_group,leg,name,phone,line_user_id,flight_no,flight_kind,airport,flight_time,start_at,end_at,address,area,passengers,luggage,child_seat,car_type,note,photos,travel_min,pickup_at,owner_note,is_sample';
 const withPlan = (b) => { const p = plan(b); return { ...b, plan: p }; };
 
 export default async function handler(req, res) {
@@ -37,6 +39,12 @@ export default async function handler(req, res) {
       if (['pending', 'confirmed', 'done', 'cancelled'].includes(b.status)) patch.status = b.status;
       if (b.travel_min !== undefined) patch.travel_min = Math.max(5, Math.min(600, Number(b.travel_min) || 60));
       if (b.pickup_at) { const d = new Date(b.pickup_at); if (!Number.isNaN(d.getTime())) patch.pickup_at = d.toISOString(); }
+      if (b.reestimate && cur.service !== 'charter') {
+        const e = await estimate({ service: cur.service, airport: cur.airport, address: cur.address, departMs: departGuess(cur) }).catch(() => null);
+        if (!e) return res.status(200).json({ booking: withPlan(cur), message: '地圖找不到這個地址，請手動填車程' });
+        Object.assign(patch, { travel_min: e.minutes, eta_source: e.source, eta_km: e.km });
+        b.reset_pickup = true;
+      }
       if (b.reset_pickup) { const p = plan({ ...cur, ...patch, pickup_at: null }); patch.pickup_at = new Date(p.pickupAt).toISOString(); }
       if (typeof b.owner_note === 'string') patch.owner_note = b.owner_note.slice(0, 500);
       const [nb] = await rest(`luo_bookings?code=eq.${encodeURIComponent(code)}`, { method: 'PATCH', body: patch, prefer: 'return=representation' });

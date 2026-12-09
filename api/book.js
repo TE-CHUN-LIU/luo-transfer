@@ -6,6 +6,8 @@ import { push } from '../lib/line.js';
 import { ownerNew, customerReceived } from '../lib/messages.js';
 import { body } from '../lib/http.js';
 import { ownerId } from '../lib/owner.js';
+import { estimate } from '../lib/eta.js';
+import { departGuess } from './eta.js';
 
 const code = () => 'LT' + randomBytes(4).toString('hex').toUpperCase().slice(0, 6);
 
@@ -26,12 +28,16 @@ export default async function handler(req, res) {
     if (await move(p, to)) photos.push(to);
   }
   const group = data.legs.length > 1 ? c : null;
+  // 用地圖估車程（最多等 8 秒，失敗就用縣市預設）
+  const etas = await Promise.all(data.legs.map((leg) => (leg.service === 'charter' ? null
+    : Promise.race([estimate({ service: leg.service, airport: leg.airport, address: leg.address, departMs: departGuess(leg) }).catch(() => null), new Promise((r) => setTimeout(() => r(null), 8000))]))));
   const rows = data.legs.map((leg, i) => {
     const row = {
       code: data.legs.length > 1 ? `${c}-${i + 1}` : c, trip_group: group, leg: data.legs.length > 1 ? (i ? 'return' : 'go') : null,
       name: data.name, phone: data.phone, line_user_id: data.line_user_id, passengers: data.passengers, luggage: data.luggage,
       child_seat: data.child_seat, car_type: data.car_type, note: data.note, photos, ...leg,
     };
+    if (etas[i]) { row.travel_min = etas[i].minutes; row.eta_source = etas[i].source; row.eta_km = etas[i].km; }
     const p = plan(row);
     row.travel_min = p.travel;
     row.pickup_at = new Date(p.pickupAt).toISOString();

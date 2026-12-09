@@ -196,6 +196,7 @@ function drawDetail({ booking: b, photos, siblings }) {
       <dt>LINE</dt><dd>${b.line_user_id ? '已綁定，確認後會自動通知客人' : '從網頁預約，確認後請自己打電話或傳訊息'}</dd>
     </dl>
     <h3>調整時間</h3>
+    <p class="hint">車程 ${p.travel} 分鐘：${b.eta_source === 'google' ? `Google 地圖含路況估算${b.eta_km ? `，${b.eta_km} 公里` : ''}` : b.eta_source === 'osm' ? `地圖路線估算${b.eta_km ? `，${b.eta_km} 公里` : ''}，已加塞車緩衝` : '依縣市預設'}。</p>
     <div class="grid2">
       <label>${b.service === 'pickup' ? '機場就位時間' : '接人時間'}<input type="datetime-local" id="ePick" value="${toLocalInput(p.pickupAt)}"></label>
       <label>車程（分鐘）<input type="number" id="eTravel" min="5" max="600" value="${p.travel}" inputmode="numeric"></label>
@@ -204,6 +205,7 @@ function drawDetail({ booking: b, photos, siblings }) {
     <div class="acts">
       <button class="btn line" data-act="save">儲存調整</button>
       <button class="btn line" data-act="reset">照班機重算</button>
+      ${b.service !== 'charter' ? '<button class="btn line" data-act="reestimate">用地圖重算車程</button>' : ''}
     </div>
     <h3>狀態</h3>
     <div class="acts">
@@ -225,12 +227,13 @@ function drawDetail({ booking: b, photos, siblings }) {
     const payload = { code: b.code };
     if (act === 'save') Object.assign(payload, { pickup_at: new Date(`${$('#ePick').value}:00+08:00`).toISOString(), travel_min: Number($('#eTravel').value), owner_note: $('#eNote').value });
     else if (act === 'reset') Object.assign(payload, { travel_min: Number($('#eTravel').value), reset_pickup: true });
+    else if (act === 'reestimate') payload.reestimate = true;
     else payload.status = act;
     try {
       const r = await api('/api/admin', { method: 'POST', body: JSON.stringify(payload) });
       await reloadList();
       drawDetail({ booking: r.booking, photos, siblings });
-      $('#dmsg').textContent = act === 'confirmed' ? (r.pushed?.ok ? '已確認，LINE 確認訊息已傳給客人。' : '已確認。客人沒有綁 LINE，記得打電話告知上車時間。') : '已儲存。';
+      $('#dmsg').textContent = r.message ? r.message : act === 'reestimate' ? `已用地圖重算：車程 ${r.booking.plan.travel} 分鐘，接人時間跟著改了。` : act === 'confirmed' ? (r.pushed?.ok ? '已確認，LINE 確認訊息已傳給客人。' : '已確認。客人沒有綁 LINE，記得打電話告知上車時間。') : '已儲存。';
     } catch (err) { if (err.message !== 'login') $('#dmsg').textContent = err.message; }
   };
 }

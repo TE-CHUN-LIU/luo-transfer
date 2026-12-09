@@ -44,9 +44,31 @@ function layout() {
   refresh();
 }
 
+// ---------- 地圖車程（打完地址 1 秒後去問）----------
+const eta = [null, null]; const etaTimer = [0, 0];
+const etaKey = (d) => [d.service, d.airport, d.address.trim(), d.flight_time.slice(0, 13)].join('|');
+function askEta(i) {
+  clearTimeout(etaTimer[i]);
+  etaTimer[i] = setTimeout(async () => {
+    const d = legData(i);
+    if (d.service === 'charter' || d.address.trim().length < 6) return;
+    const key = etaKey(d);
+    if (eta[i]?.key === key) return;
+    eta[i] = { key, loading: true }; refresh();
+    try {
+      const r = await (await fetch('/api/eta', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) })).json();
+      eta[i] = r.ok ? { key, minutes: r.minutes, km: r.km, source: r.source } : { key, fail: true };
+    } catch { eta[i] = { key, fail: true }; }
+    refresh();
+  }, 1000);
+}
+
 function legData(i) {
   const box = $(`#leg${i}`); const v = (n) => $(`[name=${n}]`, box).value;
-  return { service: legKind(i), airport: v('airport'), flight_kind: v('flight_kind'), flight_time: v('flight_time'), flight_no: v('flight_no'), start_at: v('start_at'), end_at: v('end_at'), area: v('area'), address: v('address') };
+  const d = { service: legKind(i), airport: v('airport'), flight_kind: v('flight_kind'), flight_time: v('flight_time'), flight_no: v('flight_no'), start_at: v('start_at'), end_at: v('end_at'), area: v('area'), address: v('address') };
+  const e = eta[i];
+  if (e && e.key === etaKey(d)) d.travel_min = e.minutes;
+  return d;
 }
 
 // 地址打了縣市就自動帶縣市
@@ -63,14 +85,21 @@ function legPlan(l) {
   return f ? { l, p: plan({ ...l, flight_time: f }), f } : null;
 }
 
+function etaNote(x) {
+  const e = eta[x.i];
+  if (e?.loading) return `車程約 ${x.p.travel} 分鐘（地圖估算中…）`;
+  if (e && !e.fail && e.minutes === x.p.travel) return `地圖估車程約 ${e.minutes} 分鐘（${e.km} 公里，已含塞車緩衝）。`;
+  return `車程約 ${x.p.travel} 分鐘（依縣市預設，司機會再確認）。`;
+}
+
 function whenText(x) {
   if (!x) return '';
   const { l, p, f } = x;
   if (l.service === 'dropoff') {
     const lead = RULES.dropoffLead[p.kind] / 60;
-    return `建議 <b>${fmt(p.pickupAt)}</b> 上車。${p.kind === 'intl' ? '國際線' : '國內線'}起飛前 ${lead} 小時到機場，車程約 ${p.travel} 分鐘。`;
+    return `建議 <b>${fmt(p.pickupAt)}</b> 上車。${p.kind === 'intl' ? '國際線' : '國內線'}起飛前 ${lead} 小時到機場，${etaNote(x)}`;
   }
-  if (l.service === 'pickup') return `司機會在 <b>${fmt(p.pickupAt)}</b> 到機場等你（班機落地 ${fmt(f).slice(-5)}），會追蹤延誤。`;
+  if (l.service === 'pickup') return `司機會在 <b>${fmt(p.pickupAt)}</b> 到機場等你（班機落地 ${fmt(f).slice(-5)}）。${etaNote(x).replace('車程', '回程車程')}`;
   return '';
 }
 
@@ -78,7 +107,7 @@ function refresh() {
   const legs = round() ? [legData(0), legData(1)] : [legData(0)];
   const rows = [];
   legs.forEach((l, i) => {
-    const x = legPlan(l);
+    const x = legPlan(l); if (x) x.i = i;
     const box = $(`#leg${i}`);
     if ($('.when', box)) $('.when', box).innerHTML = whenText(x);
     if (!x) return;
@@ -92,6 +121,8 @@ function refresh() {
 }
 
 form.addEventListener('input', (e) => {
+  const lg = e.target.closest('.leg');
+  if (lg && ['address', 'airport', 'flight_time'].includes(e.target.name)) { askEta(lg.id === 'leg1' ? 1 : 0); if (lg.id === 'leg0') askEta(1); }
   if (e.target.name === 'address') autoArea(e.target.closest('.leg'));
   // 回程地址沒自己改過就跟著去程
   if (e.target.closest('#leg0') && ['address', 'area'].includes(e.target.name)) {

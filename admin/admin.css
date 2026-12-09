@@ -71,3 +71,20 @@ body.lock{overflow:hidden}
 .kv dt{color:var(--mute)}.kv dd{margin:0;overflow-wrap:anywhere}.kv a{color:var(--gold)}
 .viewer{position:fixed;inset:0;z-index:60;background:#000;display:grid;place-items:center;cursor:zoom-out}
 .viewer img{max-width:100%;max-height:100%;object-fit:contain}
+/* 司機大哥 50 歲：後台字放大、按鈕加高（2026-12-09） */
+#app,.drawer{font-size:18px}
+#app .btn,.drawer .btn{min-height:56px;font-size:18px}
+.tabs button{font-size:18px;min-height:52px}
+.tt{font-size:20px}
+.tmeta,.ph,.badtxt{font-size:16px}
+.nmain{font-size:19px}.nmain b{font-size:26px}
+.nsub{font-size:16px}
+.day small{font-size:13px}.day b{font-size:20px}.day i{font-size:13px}
+.dayblock h3{font-size:17px}
+.dsheet h3{font-size:18px}
+.timeline b{font-size:19px}.timeline span{font-size:18px}
+.timeline small{font-size:15px}
+.kv{font-size:17px}
+.bend{font-size:13px}
+.drawer .hint{font-size:16px}
+.drawer input,.drawer textarea{font-size:18px}
