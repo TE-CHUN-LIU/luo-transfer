@@ -85,17 +85,25 @@
     <p class="hint">登機箱、背包等小件也算在登機箱。行李尺寸請照實填，司機才能確認放不放得下。</p>
     <div class="pref">車款
       <div class="seg sm" role="radiogroup">
-        <label><input type="radio" name="car_pref" value="any" checked><span>不指定<small>賓士有空免費升級</small></span></label>
-        <label><input type="radio" name="car_pref" value="benz"><span>指定賓士<small>多 200 元</small></span></label>
+        <label><input type="radio" name="car_pref" value="small"><span>小車<small>人少行李少</small></span></label>
+        <label><input type="radio" name="car_pref" value="big" checked><span>大車<small>賓士有空免費升級</small></span></label>
+        <label><input type="radio" name="car_pref" value="benz"><span>指定賓士<small>大車再加 200</small></span></label>
       </div>
     </div>
-    <p class="hint car">車型：大車最多可載 9 位乘客，大件行李、高爾夫球袋都放得下。</p>
+    <p class="hint car">大車最多可載 9 位乘客，大件行李、高爾夫球袋都放得下。人多或行李多請選大車。</p>
     <label class="chk"><input type="checkbox" id="stopChk"> 中途要再接一位（加點）</label>
-    <label id="stopBox" hidden>加點地址、人數、行李<input name="extra_stop" maxlength="120" placeholder="例：中壢區龍門街，2 人 2 件 29 吋"></label>
+    <div id="stopBox" hidden>
+      <label>加點地址、人數、行李<input name="extra_stop" maxlength="120" placeholder="例：中壢區龍門街，2 人 2 件 29 吋"></label>
+      <div class="seg sm" role="radiogroup">
+        <label><input type="radio" name="stop_near" value="near" checked><span>3 公里內<small>加 100 元</small></span></label>
+        <label><input type="radio" name="stop_near" value="far"><span>超過 3 公里<small>司機報價</small></span></label>
+      </div>
+    </div>
     <div class="pref">付款方式
       <div class="seg sm" role="radiogroup">
         <label><input type="radio" name="pay_method" value="現金" checked><span>現金</span></label>
         <label><input type="radio" name="pay_method" value="轉帳"><span>轉帳</span></label>
+        <label><input type="radio" name="pay_method" value="刷卡"><span>刷卡<small>加 10%</small></span></label>
       </div>
     </div>
     <label>備註<textarea name="note" rows="2" maxlength="300" placeholder="例：有寵物、要停兩個點、行李有高爾夫球袋"></textarea></label>
