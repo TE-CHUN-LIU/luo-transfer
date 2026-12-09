@@ -86,11 +86,10 @@
     <div class="pref">車款
       <div class="seg sm" role="radiogroup">
         <label><input type="radio" name="car_pref" value="small"><span>小車<small>人少行李少</small></span></label>
-        <label><input type="radio" name="car_pref" value="big" checked><span>大車<small>賓士有空免費升級</small></span></label>
-        <label><input type="radio" name="car_pref" value="benz"><span>指定賓士<small>大車再加 200</small></span></label>
+        <label><input type="radio" name="car_pref" value="big" checked><span>大車<small>人多行李多</small></span></label>
       </div>
     </div>
-    <p class="hint car">大車最多可載 9 位乘客，大件行李、高爾夫球袋都放得下。人多或行李多請選大車。</p>
+    <p class="hint car">只分大車、小車，不指定車款。大車最多可載 9 位乘客，大件行李、高爾夫球袋都放得下。</p>
     <label class="chk"><input type="checkbox" id="stopChk"> 中途要再接一位（加點）</label>
     <div id="stopBox" hidden>
       <label>加點地址、人數、行李<input name="extra_stop" maxlength="120" placeholder="例：中壢區龍門街，2 人 2 件 29 吋"></label>
@@ -111,9 +110,10 @@
   </section>
 
   <section class="card summary" id="sum"></section>
+  <label class="chk ack"><input type="checkbox" name="ack_price" id="ackPrice"> 我了解畫面上的金額只是參考，<b>車資以司機確認後的報價為準</b>（距離、山區、假期都會影響價格）。</label>
   <p class="err" id="err" role="alert"></p>
   <button class="btn gold big" id="go" type="submit">確認時間，送出預約</button>
-  <p class="fine">畫面上的車資是參考價，司機確認後回覆的金額才算數。<br>您傳送的資料只有司機看得到，不會給其他客人。</p>
+  <p class="fine">送出後司機會回覆報價，您同意後才算成立。<br>您傳送的資料只有司機看得到，不會給其他客人。</p>
 </form>
 
 <section class="card done" id="done" hidden>

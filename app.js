@@ -146,9 +146,9 @@ function priceHtml(legs) {
   const e = estimatePrice(priceInput(legs));
   const rows = e.lines.map(([k, v]) => `<div class="prow"><span>${k}</span><b>${v < 0 ? `-${money(-v)}` : money(v)}</b></div>`).join('');
   const q = e.quote.map((x) => `<div class="prow"><span>${x}</span><b>司機報價</b></div>`).join('');
-  const tot = e.total != null ? `<div class="prow tot"><span>合計</span><b>${money(e.total)}</b></div>` : '';
+  const tot = e.total != null ? `<div class="prow tot"><span>${e.from ? '最低' : '預估'}</span><b>${money(e.total)}${e.from ? ' 起' : ''}</b></div>` : '';
   const rush = e.notes.map((n) => `<p class="hint">${n}</p>`).join('');
-  return `<h2 style="margin-top:14px">參考車資</h2>${rows}${q}${tot}${rush}<p class="hint">付款：${$('[name=pay_method]:checked').value}。金額以司機確認為準。</p>`;
+  return `<h2 style="margin-top:14px">參考車資</h2><p class="pwarn">只是參考，不是報價。實際車資依距離、是否爬山、假期，<b>以司機確認後的報價為準</b>。</p>${rows}${q}${tot}${rush}<p class="hint">付款：${$('[name=pay_method]:checked').value}。</p>`;
 }
 
 form.addEventListener('input', (e) => {
@@ -225,7 +225,7 @@ function payload(confirmed) {
   const fd = new FormData(form);
   return {
     name: fd.get('name'), phone: fd.get('phone'), passengers: fd.get('passengers'), child_seat: fd.get('child_seat'),
-    kid_ages: kidAges(), bags: bags(), car_pref: fd.get('car_pref'), pay_method: fd.get('pay_method'), stop_near: fd.get('stop_near'), extra_stop: $('#stopChk').checked ? fd.get('extra_stop') : '',
+    kid_ages: kidAges(), bags: bags(), car_pref: fd.get('car_pref'), pay_method: fd.get('pay_method'), stop_near: fd.get('stop_near'), ack_price: $('#ackPrice').checked, extra_stop: $('#stopChk').checked ? fd.get('extra_stop') : '',
     note: fd.get('note'), website: fd.get('website'), line_user_id: lineUserId, t: memberT,
     phone2: fd.get('phone2'), line_id: fd.get('line_id'), whatsapp: fd.get('whatsapp'), contact_pref: fd.get('contact_pref'),
     legs: round() ? [legData(0), legData(1)] : [legData(0)], photos: uploaded || [], confirmed,
@@ -306,7 +306,7 @@ form.addEventListener('submit', (e) => { e.preventDefault(); send(false); });
       for (const n of ['airport', 'flight_kind', 'area', 'address']) if (src[n]) $(`[name=${n}]`, box).value = src[n];
       for (const n of ['passengers', 'child_seat']) if (src[n] != null) form.querySelector(`[name=${n}]`).value = String(src[n]);
       if (src.bags) for (const k of ['l', 'm', 's']) $(`[name=bag_${k}]`).value = String(src.bags[k] || 0);
-      if (src.car_pref) { const c = form.querySelector(`[name=car_pref][value=${src.car_pref === 'any' ? 'big' : src.car_pref}]`); if (c) c.checked = true; }
+      if (src.car_pref) { const c = form.querySelector(`[name=car_pref][value=${src.car_pref === 'small' ? 'small' : 'big'}]`); if (c) c.checked = true; }
       drawKids(); (src.kid_ages || []).forEach((a, i) => { const el = $$('[name=kid_age]')[i]; if (el) el.value = a; }); kidTypes();
     } else if (m.addresses?.[0]) set('address', m.addresses[0]);
     $('#memberBar').hidden = false;

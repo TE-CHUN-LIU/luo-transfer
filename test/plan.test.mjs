@@ -32,7 +32,7 @@ test('兩趟佔用時段重疊會抓出撞期', () => {
   assert.deepEqual(conflicts([a, { ...b, status: 'cancelled' }, c]), []);
 });
 
-const base = { name: '王小明', phone: '0912345678', passengers: 2, luggage: 2, photos: [] };
+const base = { ack_price: true, name: '王小明', phone: '0912345678', passengers: 2, luggage: 2, photos: [] };
 
 test('班機時間已過、回程比去程早會擋下', () => {
   const r = checkBooking({ ...base, legs: [

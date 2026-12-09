@@ -273,7 +273,7 @@ function drawDetail({ booking: b, photos, siblings }) {
       <dt>車款</dt><dd>${esc(b.car_type)}</dd>
       ${b.child_seat ? `<dt>安全座椅</dt><dd class="hl">${esc(seatText(b))}</dd>` : ''}
       ${b.extra_stop ? `<dt>加點</dt><dd class="hl">${esc(b.extra_stop)}</dd>` : ''}
-      <dt>車資</dt><dd>${b.price != null ? `<b>${money(b.price)}</b>（已報價）` : b.est_price ? `參考 ${money(b.est_price)}${b.trip_group ? '（來回合計）' : ''}` : '要報價'}・付${esc(b.pay_method || '現金')}</dd>
+      <dt>車資</dt><dd>${b.price != null ? `<b>${money(b.price)}</b>（已報價）` : b.est_price ? `網頁參考 ${money(b.est_price)}${b.est_from ? ' 起' : ''}${b.trip_group ? '（來回合計）' : ''}，請確認後填報價` : '要報價'}・付${esc(b.pay_method || '現金')}</dd>
       ${b.feedback?.score ? `<dt>客人評分</dt><dd>${'★'.repeat(b.feedback.score)}${'☆'.repeat(5 - b.feedback.score)}　備水${b.feedback.water ? '有' : b.feedback.water === false ? '沒有' : '-'}・濕紙巾${b.feedback.wipe ? '有' : b.feedback.wipe === false ? '沒有' : '-'}・留LINE${b.feedback.line ? '有' : b.feedback.line === false ? '沒有' : '-'}</dd>` : ''}
       ${b.note ? `<dt>備註</dt><dd>${esc(b.note)}</dd>` : ''}
       <dt>會員</dt><dd>${b.line_user_id ? '是（LINE 已綁定，確認後自動通知客人）' : '不是（從網頁預約，確認後請自己聯絡客人）'}</dd>
@@ -284,7 +284,7 @@ function drawDetail({ booking: b, photos, siblings }) {
       <label>${b.service === 'pickup' ? '機場就位時間' : '接人時間'}<input type="datetime-local" id="ePick" value="${toLocalInput(p.pickupAt)}"></label>
       <label>車程（分鐘）<input type="number" id="eTravel" min="5" max="600" value="${p.travel}" inputmode="numeric"></label>
     </div>
-    <label>報給客人的車資（元，確認時會一起傳給客人）<input type="number" id="ePrice" inputmode="numeric" min="0" max="99999" value="${b.price ?? b.est_price ?? ''}" placeholder="例：1600"></label>
+    <label>報給客人的車資（元，確認時會一起傳給客人）<input type="number" id="ePrice" inputmode="numeric" min="0" max="99999" value="${b.price ?? (b.est_from ? '' : b.est_price) ?? ''}" placeholder="例：1600"></label>
     <label>司機備註（客人看不到）<textarea id="eNote" rows="2">${esc(b.owner_note || '')}</textarea></label>
     <div class="acts">
       <button class="btn line" data-act="save">儲存調整</button>

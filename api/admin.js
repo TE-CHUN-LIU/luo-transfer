@@ -8,7 +8,7 @@ import { body } from '../lib/http.js';
 import { estimate } from '../lib/eta.js';
 import { departGuess } from './eta.js';
 
-const COLS = 'phone2,line_id,whatsapp,contact_pref,eta_source,eta_km,code,created_at,status,service,trip_group,leg,name,phone,line_user_id,flight_no,flight_kind,airport,flight_time,start_at,end_at,address,area,passengers,luggage,child_seat,car_type,note,photos,car_pref,bags,kid_ages,extra_stop,pay_method,est_price,price,feedback,travel_min,pickup_at,owner_note,is_sample';
+const COLS = 'phone2,line_id,whatsapp,contact_pref,eta_source,eta_km,code,created_at,status,service,trip_group,leg,name,phone,line_user_id,flight_no,flight_kind,airport,flight_time,start_at,end_at,address,area,passengers,luggage,child_seat,car_type,note,photos,car_pref,bags,kid_ages,extra_stop,pay_method,est_price,est_from,price,feedback,travel_min,pickup_at,owner_note,is_sample';
 const withPlan = (b) => { const p = plan(b); return { ...b, plan: p }; };
 
 export default async function handler(req, res) {

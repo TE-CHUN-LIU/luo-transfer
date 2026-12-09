@@ -9,12 +9,14 @@ test('得群 12/10 那趟：桃園大車送機＋2 張座椅 = 1600（羅先生�
   assert.equal(estimatePrice({ legs: [leg()], car_pref: 'big', seats: 2 }, now).total, 1600);
   assert.equal(estimatePrice({ legs: [leg()], car_pref: 'any', seats: 2 }, now).total, 1600); // 舊值 any＝大車
 });
-test('桃園：小車 1000/1200、大車 1200/1400、指定賓士再加 200', () => {
+test('桃園：小車 1000/1200、大車 1200/1400；不挑車（舊的 benz 也算大車）', () => {
   assert.equal(estimatePrice({ legs: [leg()], car_pref: 'small' }, now).total, 1000);
   assert.equal(estimatePrice({ legs: [leg({ service: 'pickup' })], car_pref: 'small' }, now).total, 1200);
-  assert.equal(estimatePrice({ legs: [leg({ service: 'pickup' })], car_pref: 'benz' }, now).total, 1600);
+  assert.equal(estimatePrice({ legs: [leg({ service: 'pickup' })], car_pref: 'benz' }, now).total, 1400);
+  assert.equal(estimatePrice({ legs: [leg()] }, now).from, false);
 });
-test('台北大車來回：1500+1800 各折 100 = 3100；新竹小車送機 1500', () => {
+test('台北大車來回 3100 起（標 from）；新竹小車送機 1500 起', () => {
+  assert.equal(estimatePrice({ legs: [leg({ area: '台北市', address: '台北市信義區' })] }, now).from, true);
   assert.equal(estimatePrice({ legs: [leg({ area: '台北市', address: '台北市信義區' }), leg({ service: 'pickup', area: '台北市', address: '台北市信義區', flight_time: '2026-12-25T08:00:00Z' })], car_pref: 'big' }, now).total, 3100);
   assert.equal(estimatePrice({ legs: [leg({ area: '新竹縣', address: '竹北市' })], car_pref: 'small' }, now).total, 1500);
 });
@@ -43,9 +45,10 @@ test('座椅種類照年齡：9 個月反向、2 歲正向、6 歲增高墊', ()
 });
 test('有座椅但沒選年齡會擋；寫入參考車資', () => {
   const t = new Date(Date.now() + 10 * 86400_000 + 8 * 3600_000).toISOString().slice(0, 16);
-  const base = { name: '測', phone: '0912345678', passengers: 4, car_pref: 'big', legs: [{ service: 'dropoff', airport: '桃園機場 第二航廈', area: '桃園市', address: '楊梅區雙榮路 58 巷', flight_time: t, flight_no: 'CI116' }], photos: [] };
+  const base = { ack_price: true, name: '測', phone: '0912345678', passengers: 4, car_pref: 'big', legs: [{ service: 'dropoff', airport: '桃園機場 第二航廈', area: '桃園市', address: '楊梅區雙榮路 58 巷', flight_time: t, flight_no: 'CI116' }], photos: [] };
   assert.ok(checkBooking({ ...base, child_seat: 2, kid_ages: ['2歲'] }).errors.some((e) => e.includes('年齡')));
   const ok = checkBooking({ ...base, child_seat: 2, kid_ages: ['7-12個月', '2歲'], bags: { l: 2, m: 1, s: 0 } });
   assert.equal(ok.data.luggage, 3);
   assert.equal(ok.data.est_price, 1600);
+  assert.ok(checkBooking({ ...ok, ...base, ack_price: false, child_seat: 0 }).errors.some((e) => e.includes('司機確認')));
 });
