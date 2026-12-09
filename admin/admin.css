@@ -121,3 +121,7 @@ h3.mlist{font-size:17px;color:var(--gold);margin:4px 0 8px}
 .dfilter button{padding:7px 12px;border-radius:999px;border:1px solid #444;background:transparent;color:inherit;font-size:14px;cursor:pointer}
 .dfilter button[aria-pressed=true]{background:#f2c94c;color:#121212;border-color:#f2c94c;font-weight:700}
 .drv .grid2{margin-top:6px}
+
+.or{display:flex;align-items:center;gap:10px;color:#888;margin:14px 0 10px;font-size:14px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:#333}
+.gbtn{display:block;text-align:center;text-decoration:none}

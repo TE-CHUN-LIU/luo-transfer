@@ -37,6 +37,12 @@ function showLogin() { $('#app').hidden = true; $('#login').hidden = false; }
 
 // ---------- 登入：系統總覽單一登入（#sso=票）或密碼 ----------
 async function boot() {
+  const g = /[#&]g=([\w-]+\.[\w-]+\.[\w-]+)/.exec(location.hash);
+  if (g) {
+    history.replaceState(history.state, '', location.pathname + location.search); // 憑證不留在網址
+    const r = await fetch('/api/glogin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential: g[1] }) });
+    if (!r.ok) { $('#lerr').textContent = (await r.json().catch(() => ({}))).message || 'Google 登入失敗'; showLogin(); return; }
+  }
   const m = /[#&]sso=([^&]+)/.exec(location.hash);
   if (m) {
     history.replaceState(history.state, '', location.pathname + location.search); // 票不留在網址
