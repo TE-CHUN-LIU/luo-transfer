@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 
 # ───────── 專案設定（沿用 2026-09-18 統一範本，可手改） ─────────
 MODE="vercel-cloud"               # 純 Node serverless，CLI 上傳雲端建置
-DOMAINS="luo-transfer.vercel.app luo-transfer.vercel.app/admin/"
+DOMAINS="mrluo.li-chun.com mrluo.li-chun.com/admin/ luo-transfer.vercel.app"
 PRECHECK="npm test"
 DEPLOY_CMD=""
 ENV_FILES=".env .env.production .env.local"   # prebuilt 時把 NEXT_PUBLIC_*/VITE_* 從這些檔帶進 build（後者覆蓋前者）

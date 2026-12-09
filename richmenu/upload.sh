@@ -2,7 +2,7 @@
 # 用法：LINE_TOKEN=... bash richmenu/upload.sh   建立五格選單（左大格預約＋右 2x2）、上傳圖、設成預設（按鈕不在聊天室送字）
 set -euo pipefail
 cd "$(dirname "$0")"
-SITE=${SITE:-https://luo-transfer.vercel.app/}
+SITE=${SITE:-https://mrluo.li-chun.com/}
 PHONE=${PHONE:-0906800735}
 W=833; H=843
 body=$(python3 - "$SITE" "$PHONE" <<'PY'
