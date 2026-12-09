@@ -65,6 +65,10 @@ export const ANSWERS = {
   '須知': () => [{ type: 'text', text: '1. 送機：國際線建議起飛前 2.5 小時到機場，國內線 1 小時。\n2. 接機：司機會留意班機落地時間，延誤也會等。\n3. 凌晨班機請特別確認日期，00:00 之後算隔天。\n4. 班機改時間請直接在這裡傳訊息。' }],
   '聯絡': () => [contactCard('可以用 LINE 免費通話，也可以打手機。\n司機開車沒接到，請直接在這裡留言。')],
   '分享': () => [shareCard()],
+  '常見問題': () => [{
+    type: 'text', text: '想知道哪一項？點下面的按鈕。',
+    quickReply: { items: [['車型', '車型介紹'], ['價目', '車資怎麼算'], ['須知', '接送須知'], ['聯絡', '打給司機']].map(([k, label]) => ({ type: 'action', action: { type: 'postback', label, data: `kw:${k}` } })) },
+  }],
 };
 
 function match(text) {
@@ -76,6 +80,7 @@ function match(text) {
   if (/須知|注意|延誤/.test(s)) return '須知';
   if (/電話|聯絡/.test(s)) return '聯絡';
   if (/分享|推薦|介紹給/.test(s)) return '分享';
+  if (/常見問題|問題|FAQ/i.test(s)) return '常見問題';
   return null;
 }
 
