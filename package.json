@@ -1,0 +1,11 @@
+{
+  "name": "luo-transfer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "ship": "bash scripts/ship.sh ship",
+    "deploy": "bash scripts/ship.sh deploy"
+  }
+}

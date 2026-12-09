@@ -1,0 +1,255 @@
+import { fmt, taipeiParts, SERVICE_LABEL, AIRPORTS } from '/lib/plan.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const hm = (ms) => taipeiParts(ms).hm;
+const DAY = 86400_000;
+const STATUS = { pending: '待確認', confirmed: '已確認', done: '已完成', cancelled: '已取消' };
+
+let state = { list: [], conflicts: [], weekStart: startOfWeek(Date.now()), tab: 'cal' };
+
+function startOfWeek(ms) {
+  const p = taipeiParts(ms); const d = new Date(`${p.ymd}T00:00:00+08:00`).getTime();
+  const wd = '日一二三四五六'.indexOf(p.wd); return d - ((wd + 6) % 7) * DAY; // 週一開始
+}
+
+async function api(path, opt = {}) {
+  const r = await fetch(path, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, ...opt });
+  if (r.status === 401) { showLogin(); throw new Error('login'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.message || '讀取失敗');
+  return j;
+}
+
+function showLogin() { $('#app').hidden = true; $('#login').hidden = false; }
+
+// ---------- 登入：系統總覽單一登入（#sso=票）或密碼 ----------
+async function boot() {
+  const m = /[#&]sso=([^&]+)/.exec(location.hash);
+  if (m) {
+    history.replaceState(history.state, '', location.pathname + location.search); // 票不留在網址
+    const r = await fetch('/api/sso', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ticket: decodeURIComponent(m[1]) }) });
+    if (!r.ok) { $('#lerr').textContent = (await r.json().catch(() => ({}))).message || '免登入失敗'; showLogin(); return; }
+  }
+  try { await load(); } catch { /* 已切到登入畫面 */ }
+}
+
+$('#lf').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: new FormData(e.target).get('password') }) });
+  if (!r.ok) { $('#lerr').textContent = (await r.json().catch(() => ({}))).message || '登入失敗'; return; }
+  $('#login').hidden = true; load();
+});
+$('#logout').addEventListener('click', async (e) => { e.preventDefault(); await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"logout":1}' }); showLogin(); });
+
+async function load() {
+  const from = state.weekStart - 14 * DAY, to = state.weekStart + 60 * DAY;
+  const j = await api(`/api/admin?from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}`);
+  state.list = j.list; state.conflicts = j.conflicts;
+  $('#pcount').textContent = j.pending || '';
+  $('#lineWarn').hidden = j.line;
+  $('#app').hidden = false;
+  render();
+  const b = /[#&]b=([A-Z0-9-]+)/.exec(location.hash); if (b) openDetail(b[1], false);
+}
+
+const badSet = () => new Set(state.conflicts.flat());
+
+// ---------- 下一趟提醒 ----------
+function renderNext() {
+  const now = Date.now();
+  const nx = state.list.filter((b) => b.status !== 'cancelled' && b.status !== 'done' && b.plan.blockEnd > now).sort((a, b) => a.plan.prepAt - b.plan.prepAt)[0];
+  const el = $('#next');
+  if (!nx) { el.hidden = true; return; }
+  const left = nx.plan.prepAt - now;
+  const leftTxt = left <= 0 ? '現在就該出發準備' : left < DAY ? `還有 ${Math.floor(left / 3600_000)} 小時 ${Math.floor((left % 3600_000) / 60_000)} 分` : `還有 ${Math.floor(left / DAY)} 天`;
+  el.hidden = false;
+  el.innerHTML = `<div class="nlabel">下一趟</div><div class="nmain"><b>${fmt(nx.plan.prepAt)}</b> 出發準備　<span class="${left < 3 * 3600_000 ? 'urgent' : ''}">${leftTxt}</span></div>
+    <div class="nsub">${SERVICE_LABEL[nx.service]}｜${esc(nx.name)}｜${nx.service === 'pickup' ? `${hm(nx.plan.pickupAt)} 機場就位` : `${hm(nx.plan.pickupAt)} 到點接人`}　<a href="#b=${nx.code}" data-open="${nx.code}">看明細</a></div>`;
+}
+
+// ---------- 行事曆（週）----------
+function card(b, bad) {
+  const p = b.plan;
+  const span = Math.max(1, p.blockEnd - p.blockStart);
+  const pct = (x) => `${Math.max(0, Math.min(100, ((x - p.blockStart) / span) * 100)).toFixed(1)}%`;
+  const what = b.service === 'charter' ? `${esc(b.address)}` : `${esc(b.flight_no || '班機未填')}　${b.service === 'dropoff' ? '起飛' : '抵達'} ${hm(b.flight_time)}　${esc((b.airport || '').replace('桃園機場 ', '桃園'))}`;
+  return `<a class="trip s-${b.status}${bad ? ' bad' : ''}${b.is_sample ? ' sample' : ''}" href="#b=${b.code}" data-open="${b.code}">
+    <div class="trow"><span class="tag">${SERVICE_LABEL[b.service]}</span><b class="tt">${hm(p.prepAt)} 準備 → ${hm(p.pickupAt)} ${b.service === 'pickup' ? '就位' : '接人'}</b><span class="st">${STATUS[b.status]}</span></div>
+    <div class="tmeta">${esc(b.name)}${b.is_sample ? '（範例）' : ''}・${b.passengers} 人 ${b.luggage} 件・${what}</div>
+    <div class="bar" title="車子佔用 ${hm(p.blockStart)}–${hm(p.blockEnd)}"><i class="seg-prep" style="left:0;width:${pct(p.pickupAt)}"></i><i class="seg-go" style="left:${pct(p.pickupAt)};width:2%"></i><span class="bend">佔用到 ${hm(p.blockEnd)}</span></div>
+    ${bad ? '<div class="badtxt">和另一趟時間重疊，請確認排得過來</div>' : ''}
+    ${b.photos?.length ? `<div class="ph">截圖 ${b.photos.length} 張</div>` : b.service !== 'charter' ? '<div class="ph none">沒有截圖</div>' : ''}
+  </a>`;
+}
+
+function renderCal() {
+  const ws = state.weekStart; const bad = badSet();
+  const days = Array.from({ length: 7 }, (_, i) => ws + i * DAY);
+  const a = taipeiParts(ws), z = taipeiParts(ws + 6 * DAY);
+  $('#wlabel').textContent = `${a.m}/${a.d} – ${z.m}/${z.d}`;
+  const today = taipeiParts(Date.now()).ymd;
+  const byDay = (d) => state.list.filter((b) => taipeiParts(b.plan.prepAt).ymd === taipeiParts(d).ymd).sort((x, y) => x.plan.prepAt - y.plan.prepAt);
+  $('#strip').innerHTML = days.map((d) => {
+    const p = taipeiParts(d); const n = byDay(d).filter((b) => b.status !== 'cancelled');
+    const hasBad = n.some((b) => bad.has(b.code));
+    return `<a href="#d-${p.ymd}" class="day${p.ymd === today ? ' today' : ''}${hasBad ? ' hasbad' : ''}"><small>週${p.wd}</small><b>${p.d}</b><i>${n.length ? `${n.length} 趟` : ''}</i></a>`;
+  }).join('');
+  $('#agenda').innerHTML = days.map((d) => {
+    const p = taipeiParts(d); const items = byDay(d);
+    return `<section class="dayblock" id="d-${p.ymd}"><h3>${p.m}/${p.d}（${p.wd}）${p.ymd === today ? '<em>今天</em>' : ''}</h3>${items.length ? items.map((b) => card(b, bad.has(b.code))).join('') : '<p class="empty">沒有車程</p>'}</section>`;
+  }).join('');
+}
+
+function renderLists() {
+  const bad = badSet();
+  const pend = state.list.filter((b) => b.status === 'pending').sort((a, b) => a.plan.prepAt - b.plan.prepAt);
+  $('#plist').innerHTML = pend.length ? pend.map((b) => card(b, bad.has(b.code))).join('') : '<p class="empty">沒有待確認的預約</p>';
+  const all = [...state.list].sort((a, b) => a.plan.prepAt - b.plan.prepAt);
+  $('#alist').innerHTML = all.length ? all.map((b) => card(b, bad.has(b.code))).join('') : '<p class="empty">還沒有預約</p>';
+}
+
+function render() {
+  renderNext(); renderCal(); renderLists();
+  document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.tab === state.tab)));
+  ['cal', 'pending', 'all'].forEach((t) => { $(`#tab-${t}`).hidden = t !== state.tab; });
+}
+
+// 分頁切換寫進瀏覽紀錄，按返回回到上一個分頁
+document.querySelector('.tabs').addEventListener('click', (e) => {
+  const t = e.target.closest('button')?.dataset.tab; if (!t || t === state.tab) return;
+  state.tab = t; history.pushState({ tab: t }, '', `?tab=${t}`); render();
+});
+$('#prevW').addEventListener('click', () => { state.weekStart -= 7 * DAY; renderCal(); });
+$('#nextW').addEventListener('click', () => { state.weekStart += 7 * DAY; renderCal(); });
+state.tab = new URLSearchParams(location.search).get('tab') || 'cal';
+
+// ---------- 單筆明細 ----------
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-open]'); if (!a) return;
+  e.preventDefault(); openDetail(a.dataset.open, true);
+});
+
+function toLocalInput(ms) { const p = taipeiParts(ms); return `${p.ymd}T${p.hm}`; }
+const gcalTime = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+
+function calTitle(b) { return `${SERVICE_LABEL[b.service]}｜${b.name}${b.flight_no ? `｜${b.flight_no}` : ''}`; }
+function calDesc(b) {
+  const p = b.plan;
+  return [`出發準備 ${fmt(p.prepAt)}`, `${b.service === 'pickup' ? '機場就位' : '到點接人'} ${fmt(p.pickupAt)}`,
+    b.flight_time ? `班機 ${b.flight_no || ''} ${fmt(b.flight_time)} ${b.service === 'dropoff' ? '起飛' : '抵達'} ${b.airport || ''}` : '',
+    `地址 ${b.address || ''}`, `${b.name} ${b.phone}`, `${b.passengers} 人・行李 ${b.luggage} 件・${b.car_type}`, b.note ? `備註 ${b.note}` : '',
+    `${location.origin}/admin/#b=${b.code}`].filter(Boolean).join('\n');
+}
+function gcalLink(b) {
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: calTitle(b), dates: `${gcalTime(b.plan.blockStart)}/${gcalTime(b.plan.blockEnd)}`, details: calDesc(b), location: b.address || '' });
+  return `https://calendar.google.com/calendar/render?${q}`;
+}
+function icsDownload(b) {
+  const e = (s) => String(s).replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//luo-transfer//TW', 'BEGIN:VEVENT', `UID:${b.code}@luo-transfer`, `DTSTAMP:${gcalTime(Date.now())}`,
+    `DTSTART:${gcalTime(b.plan.blockStart)}`, `DTEND:${gcalTime(b.plan.blockEnd)}`, `SUMMARY:${e(calTitle(b))}`, `DESCRIPTION:${e(calDesc(b))}`, `LOCATION:${e(b.address || '')}`,
+    'BEGIN:VALARM', 'TRIGGER:-PT60M', 'ACTION:DISPLAY', 'DESCRIPTION:一小時後出發準備', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = `${b.code}.ics`; a.click();
+}
+
+async function openDetail(code, push) {
+  if (push) history.pushState({ b: code, tab: state.tab }, '', `${location.pathname}${location.search}#b=${code}`);
+  $('#drawer').hidden = false; document.body.classList.add('lock');
+  $('#dbody').innerHTML = '<p class="empty">讀取中…</p>';
+  try {
+    const j = await api(`/api/admin?code=${encodeURIComponent(code)}`);
+    drawDetail(j);
+  } catch (e) { if (e.message !== 'login') $('#dbody').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+
+function drawDetail({ booking: b, photos, siblings }) {
+  const p = b.plan; const bad = badSet().has(b.code);
+  const tel = b.phone.replace(/[^\d+]/g, '');
+  const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.address || '')}`;
+  const steps = [
+    ['出發準備', p.prepAt, '檢查車況、加油、整理座椅'],
+    [b.service === 'pickup' ? '機場就位' : '到點接人', p.pickupAt, b.service === 'pickup' ? `${b.airport}，旅客約 ${hm(p.exitAt)} 出關` : b.address],
+    ...(b.service === 'dropoff' ? [['抵達機場', p.airportAt, `起飛前 ${Math.round(p.leadMin / 6) / 10} 小時`]] : []),
+    ...(b.flight_time ? [[b.service === 'dropoff' ? '班機起飛' : '班機落地', new Date(b.flight_time).getTime(), `${b.flight_no || '班機未填'}　${b.flight_kind === 'domestic' ? '國內線' : '國際線'}`]] : []),
+    ['車子空出來', p.blockEnd, b.service === 'charter' ? '包車結束後' : '含回程車程'],
+  ].sort((x, y) => x[1] - y[1]);
+  $('#dbody').innerHTML = `
+    <h2 id="dtitle"><span class="tag">${SERVICE_LABEL[b.service]}</span> ${esc(b.name)} <small class="st s-${b.status}">${STATUS[b.status]}</small></h2>
+    ${b.is_sample ? '<p class="hint">這筆是展示用的範例資料。</p>' : ''}
+    ${bad ? '<p class="badtxt">這趟和別趟車程時間重疊，請確認排得過來。</p>' : ''}
+    <p class="code">編號 ${b.code}${siblings.length ? `　<a href="#b=${siblings[0].code}" data-open="${siblings[0].code}">看${b.leg === 'go' ? '回程' : '去程'}</a>` : ''}</p>
+    <ol class="timeline">${steps.map(([k, t, d]) => `<li><b>${fmt(t)}</b><span>${k}</span><small>${esc(d || '')}</small></li>`).join('')}</ol>
+    <div class="acts">
+      <a class="btn gold" href="tel:${tel}">打給 ${esc(b.phone)}</a>
+      <a class="btn line" href="${map}" target="_blank" rel="noopener">導航到地址</a>
+    </div>
+    <h3>班機截圖（${photos.length}）</h3>
+    ${photos.length ? `<div class="gal">${photos.map((u, i) => u ? `<button class="g" data-img="${esc(u)}"><img src="${esc(u)}" alt="截圖 ${i + 1}" loading="lazy"></button>` : '').join('')}</div>` : '<p class="hint">客人沒有上傳截圖，記得打電話核對班機時間。</p>'}
+    <dl class="kv">
+      ${b.flight_no ? `<dt>班機</dt><dd>${esc(b.flight_no)}　<a href="https://www.google.com/search?q=${encodeURIComponent(b.flight_no + ' 班機動態')}" target="_blank" rel="noopener">查班機動態</a></dd>` : ''}
+      ${b.airport ? `<dt>機場</dt><dd>${esc(b.airport)}</dd>` : ''}
+      <dt>地址</dt><dd>${esc(b.address || '')}（${esc(b.area || '')}）</dd>
+      <dt>乘客</dt><dd>${b.passengers} 人・行李 ${b.luggage} 件${b.child_seat ? `・兒童座椅 ${b.child_seat}` : ''}・${esc(b.car_type)}</dd>
+      ${b.note ? `<dt>備註</dt><dd>${esc(b.note)}</dd>` : ''}
+      <dt>LINE</dt><dd>${b.line_user_id ? '已綁定，確認後會自動通知客人' : '從網頁預約，確認後請自己打電話或傳訊息'}</dd>
+    </dl>
+    <h3>調整時間</h3>
+    <div class="grid2">
+      <label>${b.service === 'pickup' ? '機場就位時間' : '接人時間'}<input type="datetime-local" id="ePick" value="${toLocalInput(p.pickupAt)}"></label>
+      <label>車程（分鐘）<input type="number" id="eTravel" min="5" max="600" value="${p.travel}" inputmode="numeric"></label>
+    </div>
+    <label>司機備註（客人看不到）<textarea id="eNote" rows="2">${esc(b.owner_note || '')}</textarea></label>
+    <div class="acts">
+      <button class="btn line" data-act="save">儲存調整</button>
+      <button class="btn line" data-act="reset">照班機重算</button>
+    </div>
+    <h3>狀態</h3>
+    <div class="acts">
+      ${b.status !== 'confirmed' ? '<button class="btn gold" data-act="confirmed">確認接單</button>' : ''}
+      ${b.status !== 'done' ? '<button class="btn line" data-act="done">標成已完成</button>' : ''}
+      ${b.status !== 'cancelled' ? '<button class="btn line danger" data-act="cancelled">取消這趟</button>' : '<button class="btn line" data-act="pending">恢復成待確認</button>'}
+    </div>
+    <h3>放進手機行事曆</h3>
+    <div class="acts">
+      <a class="btn line" href="${gcalLink(b)}" target="_blank" rel="noopener">加到 Google 日曆</a>
+      <button class="btn line" data-act="ics">下載行事曆檔（iPhone）</button>
+    </div>
+    <p class="fine" id="dmsg"></p>`;
+  $('#dbody').onclick = async (e) => {
+    const img = e.target.closest('[data-img]');
+    if (img) { $('#viewer img').src = img.dataset.img; $('#viewer').hidden = false; return; }
+    const act = e.target.closest('[data-act]')?.dataset.act; if (!act) return;
+    if (act === 'ics') return icsDownload(b);
+    const payload = { code: b.code };
+    if (act === 'save') Object.assign(payload, { pickup_at: new Date(`${$('#ePick').value}:00+08:00`).toISOString(), travel_min: Number($('#eTravel').value), owner_note: $('#eNote').value });
+    else if (act === 'reset') Object.assign(payload, { travel_min: Number($('#eTravel').value), reset_pickup: true });
+    else payload.status = act;
+    try {
+      const r = await api('/api/admin', { method: 'POST', body: JSON.stringify(payload) });
+      await reloadList();
+      drawDetail({ booking: r.booking, photos, siblings });
+      $('#dmsg').textContent = act === 'confirmed' ? (r.pushed?.ok ? '已確認，LINE 確認訊息已傳給客人。' : '已確認。客人沒有綁 LINE，記得打電話告知上車時間。') : '已儲存。';
+    } catch (err) { if (err.message !== 'login') $('#dmsg').textContent = err.message; }
+  };
+}
+
+async function reloadList() {
+  const from = state.weekStart - 14 * DAY, to = state.weekStart + 60 * DAY;
+  const j = await api(`/api/admin?from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}`);
+  state.list = j.list; state.conflicts = j.conflicts; $('#pcount').textContent = j.pending || ''; render();
+}
+
+function closeDetail() { $('#drawer').hidden = true; document.body.classList.remove('lock'); }
+$('#dclose').addEventListener('click', () => { if (history.state?.b) history.back(); else { closeDetail(); history.replaceState(null, '', location.pathname + location.search); } });
+$('#drawer').addEventListener('click', (e) => { if (e.target.id === 'drawer') $('#dclose').click(); });
+$('#viewer').addEventListener('click', () => { $('#viewer').hidden = true; });
+window.addEventListener('popstate', () => {
+  state.tab = new URLSearchParams(location.search).get('tab') || 'cal';
+  const b = /#b=([A-Z0-9-]+)/.exec(location.hash);
+  if (b) openDetail(b[1], false); else closeDetail();
+  render();
+});
+
+boot();

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>司機後台｜羅先生 機場接送</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#121212">
+<meta name="back-dock" content="off">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+<div id="login" class="wrap" hidden>
+  <section class="card" style="margin-top:12vh">
+    <h2>司機後台</h2>
+    <form id="lf">
+      <label>密碼<input type="password" name="password" autocomplete="current-password" required></label>
+      <p class="err" id="lerr"></p>
+      <button class="btn gold big">登入</button>
+    </form>
+    <p class="fine">從家群資訊系統「系統總覽」進來的不用輸入密碼。</p>
+  </section>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="brand">羅先生 機場接送<small>司機後台</small></div>
+    <nav class="tabs" role="tablist">
+      <button data-tab="cal" role="tab">行事曆</button>
+      <button data-tab="pending" role="tab">待確認 <b id="pcount"></b></button>
+      <button data-tab="all" role="tab">全部</button>
+    </nav>
+  </header>
+  <main class="wrap wide">
+    <section id="next" class="card next" hidden></section>
+    <section id="lineWarn" class="card warn" hidden>官方 LINE 還沒接上：新預約不會推播到手機，客人也收不到確認訊息。網頁預約、行事曆照常可用。</section>
+
+    <div id="tab-cal" class="tab">
+      <div class="weekbar">
+        <button class="btn line sm" id="prevW" aria-label="上一週">上一週</button>
+        <strong id="wlabel"></strong>
+        <button class="btn line sm" id="nextW" aria-label="下一週">下一週</button>
+      </div>
+      <div class="strip" id="strip"></div>
+      <div id="agenda"></div>
+      <p class="fine legend"><i class="lg prep"></i>出發準備　<i class="lg go"></i>接人／就位　<i class="lg busy"></i>車子佔用　<i class="lg bad"></i>撞期</p>
+    </div>
+    <div id="tab-pending" class="tab" hidden><div id="plist"></div></div>
+    <div id="tab-all" class="tab" hidden><div id="alist"></div></div>
+  </main>
+  <footer class="foot">系統製作　家群企業　<a href="#" id="logout">登出</a></footer>
+</div>
+
+<div class="drawer" id="drawer" hidden>
+  <div class="dsheet" role="dialog" aria-modal="true" aria-labelledby="dtitle">
+    <button class="close" id="dclose" aria-label="關閉">關閉</button>
+    <div id="dbody"></div>
+  </div>
+</div>
+<div class="viewer" id="viewer" hidden><img alt="班機截圖"></div>
+
+<script type="module" src="/admin/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+import { AIRPORTS, AREAS, plan, fmt, fromTaipei, RULES } from '/lib/plan.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const form = $('#f');
+let cfg = { liffId: '', ownerPhone: '0906800735', lineUrl: 'https://lin.ee/WhIHjBQ' };
+let lineUserId = '';
+let uploaded = null; // 已上傳的截圖路徑（確認視窗回去改時不用重傳）
+
+// ---------- 表單骨架 ----------
+function opts(sel, list, val) { sel.innerHTML = list.map((x) => `<option${x === val ? ' selected' : ''}>${x}</option>`).join(''); }
+for (const i of [0, 1]) {
+  const box = $(`#leg${i}`);
+  box.append($('#legTpl').content.cloneNode(true));
+  opts($('[name=airport]', box), AIRPORTS, '桃園機場 第二航廈');
+  opts($('[name=area]', box), AREAS, '台北市');
+}
+opts($('[name=passengers]'), Array.from({ length: 8 }, (_, i) => String(i + 1)), '1');
+opts($('[name=luggage]'), Array.from({ length: 11 }, (_, i) => String(i)), '1');
+
+const svc = () => $('[name=service]:checked').value;
+const round = () => svc() === 'dropoff' && $('#roundTrip').checked;
+
+function legKind(i) { return i === 0 ? svc() : 'pickup'; }
+
+function layout() {
+  const s = svc();
+  $('#rtWrap').hidden = s !== 'dropoff';
+  $('#leg1').hidden = !round();
+  for (const i of [0, 1]) {
+    const box = $(`#leg${i}`); const k = legKind(i);
+    $('.flightOnly', box).hidden = k === 'charter';
+    $('.charterOnly', box).hidden = k !== 'charter';
+    $('.tLabel', box).textContent = k === 'dropoff' ? '班機起飛時間' : '班機抵達時間';
+    $('.aLabel', box).textContent = k === 'pickup' ? '下車地址' : '上車地址';
+  }
+  $('#leg0 .legTitle').textContent = s === 'charter' ? '包車時段' : s === 'pickup' ? '接機' : round() ? '去程送機' : '送機';
+  $('#noShot').textContent = round() ? '4' : '3';
+  $('#noWho').textContent = round() ? '5' : '4';
+  // 回程地址預設跟去程一樣
+  const a0 = $('#leg0 [name=address]'), a1 = $('#leg1 [name=address]');
+  if (round() && !a1.value) { a1.value = a0.value; $('#leg1 [name=area]').value = $('#leg0 [name=area]').value; }
+  $('#shots').closest('.card').hidden = s === 'charter' && !round();
+  refresh();
+}
+
+function legData(i) {
+  const box = $(`#leg${i}`); const v = (n) => $(`[name=${n}]`, box).value;
+  return { service: legKind(i), airport: v('airport'), flight_kind: v('flight_kind'), flight_time: v('flight_time'), flight_no: v('flight_no'), start_at: v('start_at'), end_at: v('end_at'), area: v('area'), address: v('address') };
+}
+
+// 地址打了縣市就自動帶縣市
+function autoArea(box) {
+  const a = $('[name=address]', box).value.replace(/臺/g, '台');
+  const hit = AREAS.find((x) => a.startsWith(x));
+  if (hit) $('[name=area]', box).value = hit;
+}
+
+// ---------- 即時顯示：建議上車時間 ----------
+function legPlan(l) {
+  if (l.service === 'charter') { const s = fromTaipei(l.start_at); return s ? { l, p: plan({ ...l, start_at: s, end_at: fromTaipei(l.end_at) }) } : null; }
+  const f = fromTaipei(l.flight_time);
+  return f ? { l, p: plan({ ...l, flight_time: f }), f } : null;
+}
+
+function whenText(x) {
+  if (!x) return '';
+  const { l, p, f } = x;
+  if (l.service === 'dropoff') {
+    const lead = RULES.dropoffLead[p.kind] / 60;
+    return `建議 <b>${fmt(p.pickupAt)}</b> 上車。${p.kind === 'intl' ? '國際線' : '國內線'}起飛前 ${lead} 小時到機場，車程約 ${p.travel} 分鐘。`;
+  }
+  if (l.service === 'pickup') return `司機會在 <b>${fmt(p.pickupAt)}</b> 到機場等你（班機落地 ${fmt(f).slice(-5)}），會追蹤延誤。`;
+  return '';
+}
+
+function refresh() {
+  const legs = round() ? [legData(0), legData(1)] : [legData(0)];
+  const rows = [];
+  legs.forEach((l, i) => {
+    const x = legPlan(l);
+    const box = $(`#leg${i}`);
+    if ($('.when', box)) $('.when', box).innerHTML = whenText(x);
+    if (!x) return;
+    const tag = l.service === 'dropoff' ? '送機' : l.service === 'pickup' ? '接機' : '包車';
+    const t = l.service === 'charter' ? fmt(x.p.pickupAt) : fmt(x.f);
+    const what = l.service === 'dropoff' ? '起飛' : l.service === 'pickup' ? '抵達' : '開始';
+    rows.push(`<div class="srow"><span class="tag">${tag}</span><div><b>${t}</b> ${what}${l.flight_no ? `　${l.flight_no.toUpperCase()}` : ''}<br><small>${l.service === 'dropoff' ? `上車 ${fmt(x.p.pickupAt)}` : l.service === 'pickup' ? `司機就位 ${fmt(x.p.pickupAt)}` : ''}</small></div></div>`);
+  });
+  $('#sum').innerHTML = rows.length ? `<h2>你填的時間</h2>${rows.join('')}<p class="hint">日期和星期幾請再看一次，凌晨班機最容易填錯天。</p>` : '';
+  $('#sum').hidden = !rows.length;
+}
+
+form.addEventListener('input', (e) => {
+  if (e.target.name === 'address') autoArea(e.target.closest('.leg'));
+  refresh();
+});
+form.addEventListener('change', (e) => { if (e.target.name === 'service' || e.target.id === 'roundTrip') layout(); else refresh(); });
+
+// ---------- 班機截圖：預設 3 格，最多 10 格 ----------
+const MAX = 10;
+function addShot() {
+  const n = $$('.shot').length;
+  if (n >= MAX) return;
+  const el = document.createElement('label');
+  el.className = 'shot';
+  el.innerHTML = `<input type="file" accept="image/*" hidden><span class="ph">＋<small>截圖 ${n + 1}</small></span><img alt="" hidden><button type="button" class="rm" hidden aria-label="移除">移除</button>`;
+  const inp = $('input', el), img = $('img', el), ph = $('.ph', el), rm = $('.rm', el);
+  inp.addEventListener('change', () => {
+    const f = inp.files[0]; if (!f) return;
+    img.src = URL.createObjectURL(f); img.hidden = false; ph.hidden = true; rm.hidden = false; uploaded = null;
+  });
+  rm.addEventListener('click', (e) => { e.preventDefault(); inp.value = ''; img.hidden = true; ph.hidden = false; rm.hidden = true; uploaded = null; });
+  $('#shots').append(el);
+  $('#addShot').hidden = $$('.shot').length >= MAX;
+}
+for (let i = 0; i < 3; i++) addShot();
+$('#addShot').addEventListener('click', addShot);
+
+async function shrink(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+  } catch { return file; }
+}
+
+async function uploadShots() {
+  if (uploaded) return uploaded;
+  const files = $$('.shot input').map((i) => i.files[0]).filter(Boolean);
+  if (!files.length) return (uploaded = []);
+  const r = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ n: files.length }) });
+  if (!r.ok) throw new Error('截圖上傳通道打不開，請稍後再試');
+  const { slots } = await r.json();
+  const paths = [];
+  for (const [i, f] of files.entries()) {
+    $('#go').textContent = `上傳截圖 ${i + 1}/${files.length}…`;
+    const blob = await shrink(f);
+    const up = await fetch(slots[i].url, { method: 'PUT', headers: { 'Content-Type': blob.type || 'image/jpeg', 'x-upsert': 'true' }, body: blob });
+    if (!up.ok) throw new Error(`第 ${i + 1} 張截圖上傳失敗，請換一張或重試`);
+    paths.push(slots[i].path);
+  }
+  return (uploaded = paths);
+}
+
+// ---------- 送出 ----------
+function payload(confirmed) {
+  const fd = new FormData(form);
+  return {
+    name: fd.get('name'), phone: fd.get('phone'), passengers: fd.get('passengers'), luggage: fd.get('luggage'), child_seat: fd.get('child_seat'),
+    car_type: fd.get('car_type'), note: fd.get('note'), website: fd.get('website'), line_user_id: lineUserId,
+    legs: round() ? [legData(0), legData(1)] : [legData(0)], photos: uploaded || [], confirmed,
+  };
+}
+
+async function send(confirmed) {
+  const go = $('#go'); $('#err').textContent = ''; go.disabled = true;
+  try {
+    await uploadShots();
+    go.textContent = '送出中…';
+    const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload(confirmed)) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { $('#err').innerHTML = (j.errors || ['送出失敗，請再試一次']).join('<br>'); return; }
+    if (j.needConfirm) { showConfirm(j.warns); return; }
+    showDone(j);
+  } catch (e) {
+    $('#err').textContent = e.message || '網路不穩，請再試一次';
+  } finally { go.disabled = false; go.textContent = '確認時間，送出預約'; }
+}
+
+function showConfirm(warns) {
+  $('#warns').innerHTML = warns.map((w) => `<li>${w}</li>`).join('') + `<li class="sumli">${$('#sum').innerHTML}</li>`;
+  $('#confirm').hidden = false;
+}
+$('#back').addEventListener('click', () => { $('#confirm').hidden = true; });
+$('#sure').addEventListener('click', () => { $('#confirm').hidden = true; send(true); });
+
+function showDone(j) {
+  form.hidden = true; $('#done').hidden = false;
+  $('#doneCode').textContent = `預約編號 ${j.code}`;
+  $('#doneLegs').innerHTML = j.legs.map((l) => `<p><span class="tag">${({ dropoff: '送機', pickup: '接機', charter: '包車' })[l.service]}</span> ${l.service === 'pickup' ? '司機就位' : '上車'} ${fmt(l.pickup_at)}</p>`).join('');
+  $('#doneLine').href = cfg.lineUrl;
+  history.pushState({ done: 1 }, '', '#done');
+  scrollTo(0, 0);
+}
+window.addEventListener('popstate', () => { if (!location.hash.includes('done')) { $('#done').hidden = true; form.hidden = false; } });
+
+form.addEventListener('submit', (e) => { e.preventDefault(); send(false); });
+
+// ---------- 設定／LINE 內開啟 ----------
+(async () => {
+  try { cfg = { ...cfg, ...(await (await fetch('/api/config')).json()) }; } catch { /* 用預設 */ }
+  const tel = cfg.ownerPhone.replace(/\D/g, '');
+  $('#callBtn').href = `tel:${tel}`; $('#callBtn').textContent = `直接來電 ${tel.replace(/(\d{4})(\d{3})(\d{3})/, '$1-$2-$3')}`;
+  if (cfg.liffId && /Line\//i.test(navigator.userAgent)) {
+    const s = document.createElement('script'); s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
+    s.onload = async () => {
+      try { await window.liff.init({ liffId: cfg.liffId }); if (window.liff.isLoggedIn()) lineUserId = (await window.liff.getProfile()).userId; } catch { /* 沒拿到就當一般網頁 */ }
+    };
+    document.head.append(s);
+  }
+})();
+
+// 預設時間：明天早上 08:00
+(function () {
+  const d = new Date(Date.now() + 8 * 3600_000 + 86400_000);
+  const v = `${d.toISOString().slice(0, 10)}T08:00`;
+  $$('[name=flight_time]').forEach((i) => { i.min = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 16); i.placeholder = v; });
+})();
+layout();

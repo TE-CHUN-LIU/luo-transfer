@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>羅先生 機場接送・專車預約</title>
+<meta name="description" content="桃園、松山機場接送與包車預約。填班機、上傳訂位截圖，司機核對後回覆確認。">
+<meta name="theme-color" content="#121212">
+<meta name="back-dock" content="off">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="hero">
+  <p class="eyebrow">MR. LUO　機場接送・專車預約</p>
+  <h1>班機填好、截圖傳上來<br><span class="gold">剩下交給司機</span></h1>
+  <p class="sub">司機會照你的班機時間排好出發準備，<br>核對截圖後回覆確認。</p>
+  <div class="hero-act">
+    <a class="btn ghost" id="callBtn" href="tel:0906800735">直接來電 0906-800-735</a>
+  </div>
+</header>
+
+<main class="wrap">
+<form id="f" novalidate>
+  <section class="card">
+    <h2><span class="no">1</span>要預約什麼</h2>
+    <div class="seg" role="radiogroup" id="svc">
+      <label><input type="radio" name="service" value="dropoff" checked><span>送機<small>去機場</small></span></label>
+      <label><input type="radio" name="service" value="pickup"><span>接機<small>從機場回來</small></span></label>
+      <label><input type="radio" name="service" value="charter"><span>包車<small>按時段</small></span></label>
+    </div>
+    <label class="chk" id="rtWrap"><input type="checkbox" id="roundTrip"> 一起預約回程接機</label>
+  </section>
+
+  <section class="card leg" id="leg0">
+    <h2><span class="no">2</span><span class="legTitle">去程</span></h2>
+  </section>
+
+  <section class="card leg" id="leg1" hidden>
+    <h2><span class="no">3</span><span class="legTitle">回程接機</span></h2>
+  </section>
+
+  <section class="card">
+    <h2><span class="no" id="noShot">3</span>上傳班機截圖</h2>
+    <p class="hint">訂位紀錄、電子機票或航空公司 App 的畫面都可以。<b>司機會照截圖核對時間</b>，打錯日期也能及早發現。</p>
+    <div class="shots" id="shots"></div>
+    <button type="button" class="btn line" id="addShot">再加一張（最多 10 張）</button>
+  </section>
+
+  <section class="card">
+    <h2><span class="no" id="noWho">4</span>乘客與聯絡方式</h2>
+    <div class="grid2">
+      <label>聯絡人姓名<input name="name" autocomplete="name" required maxlength="30" placeholder="王小明"></label>
+      <label>手機<input name="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="0912345678"></label>
+    </div>
+    <div class="grid3">
+      <label>乘客人數<select name="passengers"></select></label>
+      <label>行李件數<select name="luggage"></select></label>
+      <label>兒童座椅<select name="child_seat"><option value="0">不用</option><option>1</option><option>2</option></select></label>
+    </div>
+    <label>車型
+      <select name="car_type"><option>轎車</option><option>休旅車</option><option>九人座</option></select>
+    </label>
+    <label>備註<textarea name="note" rows="2" maxlength="300" placeholder="例：有寵物、要停兩個點、行李有高爾夫球袋"></textarea></label>
+    <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+  </section>
+
+  <section class="card summary" id="sum"></section>
+  <p class="err" id="err" role="alert"></p>
+  <button class="btn gold big" id="go" type="submit">確認時間，送出預約</button>
+  <p class="fine">送出後司機會回覆確認與車資，確認後才算成立。</p>
+</form>
+
+<section class="card done" id="done" hidden>
+  <h2>預約已送出</h2>
+  <p class="code" id="doneCode"></p>
+  <div id="doneLegs"></div>
+  <p>司機核對截圖後會傳「預約確認」給您。<br>班機有異動，請直接在官方 LINE 留言或來電。</p>
+  <a class="btn gold" id="doneLine" href="https://lin.ee/WhIHjBQ">回官方 LINE</a>
+</section>
+</main>
+
+<div class="modal" id="confirm" hidden>
+  <div class="sheet">
+    <h3>送出前再確認一次</h3>
+    <ul id="warns"></ul>
+    <div class="row">
+      <button class="btn line" id="back" type="button">回去改</button>
+      <button class="btn gold" id="sure" type="button">沒錯，送出</button>
+    </div>
+  </div>
+</div>
+
+<footer class="foot">系統製作　家群企業</footer>
+
+<template id="legTpl">
+  <div class="flightOnly">
+    <div class="grid2">
+      <label>機場<select name="airport"></select></label>
+      <label>航線<select name="flight_kind"><option value="intl">國際線</option><option value="domestic">國內線</option></select></label>
+    </div>
+    <div class="grid2">
+      <label><span class="tLabel">班機起飛時間</span><input name="flight_time" type="datetime-local" required></label>
+      <label>班機號碼<input name="flight_no" placeholder="例：BR198" autocapitalize="characters" maxlength="10"></label>
+    </div>
+    <p class="when" aria-live="polite"></p>
+  </div>
+  <div class="charterOnly" hidden>
+    <div class="grid2">
+      <label>開始時間<input name="start_at" type="datetime-local"></label>
+      <label>結束時間（約）<input name="end_at" type="datetime-local"></label>
+    </div>
+  </div>
+  <div class="grid2">
+    <label>縣市<select name="area"></select></label>
+    <label><span class="aLabel">上車地址</span><input name="address" autocomplete="street-address" maxlength="120" placeholder="新北市板橋區文化路一段 100 號"></label>
+  </div>
+</template>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>
