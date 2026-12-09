@@ -1,4 +1,5 @@
 import { AIRPORTS, AREAS, plan, fmt, fromTaipei, RULES } from '/lib/plan.js';
+import { KID_AGES, seatType, estimatePrice, money, PRICE } from '/lib/price.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -20,7 +21,16 @@ for (const i of [0, 1]) {
   opts($('[name=area]', box), AREAS, '台北市');
 }
 opts($('[name=passengers]'), Array.from({ length: 9 }, (_, i) => String(i + 1)), '1');
-opts($('[name=luggage]'), Array.from({ length: 16 }, (_, i) => String(i)), '1');
+for (const [n, v] of [['bag_l', '1'], ['bag_m', '0'], ['bag_s', '0']]) opts($(`[name=${n}]`), Array.from({ length: 11 }, (_, i) => String(i)), v);
+function drawKids() {
+  const n = Number($('[name=child_seat]').value); const box = $('#kids');
+  const old = $$('select', box).map((x) => x.value);
+  box.innerHTML = Array.from({ length: n }, (_, i) => `<label>第 ${i + 1} 位孩子年齡<select name="kid_age">${KID_AGES.map((a) => `<option${a === (old[i] || '2歲') ? ' selected' : ''}>${a}</option>`).join('')}</select><small class="stype"></small></label>`).join('');
+  $('#kidHint').hidden = !n; kidTypes();
+}
+function kidTypes() { $$('#kids label').forEach((l) => { $('.stype', l).textContent = `準備：${seatType($('select', l).value)}`; }); }
+const kidAges = () => $$('[name=kid_age]').map((x) => x.value);
+const bags = () => ({ l: Number($('[name=bag_l]').value), m: Number($('[name=bag_m]').value), s: Number($('[name=bag_s]').value) });
 
 const svc = () => $('[name=service]:checked').value;
 const round = () => svc() === 'dropoff' && $('#roundTrip').checked;
@@ -41,6 +51,7 @@ function layout() {
   $('#leg0 .legTitle').textContent = s === 'charter' ? '包車時段' : s === 'pickup' ? '接機' : round() ? '去程送機' : '送機';
   $('#noShot').textContent = round() ? '4' : '3';
   $('#noWho').textContent = round() ? '5' : '4';
+  $('#noPax').textContent = round() ? '6' : '5';
   // 回程地址預設跟去程一樣
   const a0 = $('#leg0 [name=address]'), a1 = $('#leg1 [name=address]');
   if (round() && !a1.value) { a1.value = a0.value; $('#leg1 [name=area]').value = $('#leg0 [name=area]').value; }
@@ -120,8 +131,23 @@ function refresh() {
     const what = l.service === 'dropoff' ? '起飛' : l.service === 'pickup' ? '抵達' : '開始';
     rows.push(`<div class="srow"><span class="tag">${tag}</span><div><b>${t}</b> ${what}${l.flight_no ? `　${l.flight_no.toUpperCase()}` : ''}<br><small>${l.service === 'dropoff' ? `上車 ${fmt(x.p.pickupAt)}` : l.service === 'pickup' ? `司機就位 ${fmt(x.p.pickupAt)}` : ''}</small></div></div>`);
   });
-  $('#sum').innerHTML = rows.length ? `<h2>你填的時間</h2>${rows.join('')}<p class="hint">日期和星期幾請再看一次，凌晨班機最容易填錯天。</p>` : '';
+  $('#sum').innerHTML = rows.length ? `<h2>你填的時間</h2>${rows.join('')}<p class="hint">日期和星期幾請再看一次，凌晨班機最容易填錯天。</p>${priceHtml(legs)}` : '';
   $('#sum').hidden = !rows.length;
+}
+
+function priceInput(legs) {
+  return {
+    legs: legs.map((l) => ({ service: l.service, area: l.area, flight_time: fromTaipei(l.flight_time)?.toISOString(), start_at: fromTaipei(l.start_at)?.toISOString() })),
+    car_pref: $('[name=car_pref]:checked').value, seats: Number($('[name=child_seat]').value), extra_stop: $('#stopChk').checked,
+  };
+}
+function priceHtml(legs) {
+  const e = estimatePrice(priceInput(legs));
+  const rows = e.lines.map(([k, v]) => `<div class="prow"><span>${k}</span><b>${money(v)}</b></div>`).join('');
+  const q = e.quote.map((x) => `<div class="prow"><span>${x}</span><b>司機報價</b></div>`).join('');
+  const tot = e.total != null ? `<div class="prow tot"><span>參考車資</span><b>${money(e.total)}</b></div>` : '';
+  const rush = e.rush ? `<p class="hint">出發不到 ${PRICE.rushHours} 小時算臨時預約，可能加收 ${PRICE.rushAdd} 元，司機確認時會說明。</p>` : '';
+  return `<h2 style="margin-top:14px">參考車資</h2>${rows}${q}${tot}${rush}<p class="hint">付款：${$('[name=pay_method]:checked').value}。金額以司機確認為準。</p>`;
 }
 
 form.addEventListener('input', (e) => {
@@ -137,7 +163,12 @@ form.addEventListener('input', (e) => {
   if (e.target.closest('#leg1') && ['address', 'area'].includes(e.target.name)) e.target.dataset.own = '1';
   refresh();
 });
-form.addEventListener('change', (e) => { if (e.target.name === 'service' || e.target.id === 'roundTrip') layout(); else refresh(); });
+form.addEventListener('change', (e) => {
+  if (e.target.name === 'child_seat') drawKids();
+  if (e.target.name === 'kid_age') kidTypes();
+  if (e.target.id === 'stopChk') $('#stopBox').hidden = !e.target.checked;
+  if (e.target.name === 'service' || e.target.id === 'roundTrip') layout(); else refresh();
+});
 
 // ---------- 班機截圖：預設 3 格，最多 10 格 ----------
 const MAX = 10;
@@ -192,7 +223,8 @@ async function uploadShots() {
 function payload(confirmed) {
   const fd = new FormData(form);
   return {
-    name: fd.get('name'), phone: fd.get('phone'), passengers: fd.get('passengers'), luggage: fd.get('luggage'), child_seat: fd.get('child_seat'),
+    name: fd.get('name'), phone: fd.get('phone'), passengers: fd.get('passengers'), child_seat: fd.get('child_seat'),
+    kid_ages: kidAges(), bags: bags(), car_pref: fd.get('car_pref'), pay_method: fd.get('pay_method'), extra_stop: $('#stopChk').checked ? fd.get('extra_stop') : '',
     note: fd.get('note'), website: fd.get('website'), line_user_id: lineUserId, t: memberT,
     phone2: fd.get('phone2'), line_id: fd.get('line_id'), whatsapp: fd.get('whatsapp'), contact_pref: fd.get('contact_pref'),
     legs: round() ? [legData(0), legData(1)] : [legData(0)], photos: uploaded || [], confirmed,
@@ -271,7 +303,10 @@ form.addEventListener('submit', (e) => { e.preventDefault(); send(false); });
       layout();
       const box = $('#leg0');
       for (const n of ['airport', 'flight_kind', 'area', 'address']) if (src[n]) $(`[name=${n}]`, box).value = src[n];
-      for (const n of ['passengers', 'luggage', 'child_seat']) if (src[n] != null) form.querySelector(`[name=${n}]`).value = String(src[n]);
+      for (const n of ['passengers', 'child_seat']) if (src[n] != null) form.querySelector(`[name=${n}]`).value = String(src[n]);
+      if (src.bags) for (const k of ['l', 'm', 's']) $(`[name=bag_${k}]`).value = String(src.bags[k] || 0);
+      if (src.car_pref) { const c = form.querySelector(`[name=car_pref][value=${src.car_pref}]`); if (c) c.checked = true; }
+      drawKids(); (src.kid_ages || []).forEach((a, i) => { const el = $$('[name=kid_age]')[i]; if (el) el.value = a; }); kidTypes();
     } else if (m.addresses?.[0]) set('address', m.addresses[0]);
     $('#memberBar').hidden = false;
     $('#memberBar').innerHTML = `<b>${(m.name || '會員').replace(/[<>&]/g, '')}</b> 您好，資料已自動帶入${m.booking_count ? `（已搭乘 ${m.booking_count} 次）` : ''}。確認通知會傳到您的 LINE。`;

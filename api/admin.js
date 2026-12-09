@@ -3,12 +3,12 @@ import { readSession } from '../lib/session.js';
 import { rest, signRead } from '../lib/supa.js';
 import { push, lineReady } from '../lib/line.js';
 import { plan, conflicts } from '../lib/plan.js';
-import { customerConfirmed } from '../lib/messages.js';
+import { customerConfirmed, rateAsk } from '../lib/messages.js';
 import { body } from '../lib/http.js';
 import { estimate } from '../lib/eta.js';
 import { departGuess } from './eta.js';
 
-const COLS = 'phone2,line_id,whatsapp,contact_pref,eta_source,eta_km,code,created_at,status,service,trip_group,leg,name,phone,line_user_id,flight_no,flight_kind,airport,flight_time,start_at,end_at,address,area,passengers,luggage,child_seat,car_type,note,photos,travel_min,pickup_at,owner_note,is_sample';
+const COLS = 'phone2,line_id,whatsapp,contact_pref,eta_source,eta_km,code,created_at,status,service,trip_group,leg,name,phone,line_user_id,flight_no,flight_kind,airport,flight_time,start_at,end_at,address,area,passengers,luggage,child_seat,car_type,note,photos,car_pref,bags,kid_ages,extra_stop,pay_method,est_price,price,feedback,travel_min,pickup_at,owner_note,is_sample';
 const withPlan = (b) => { const p = plan(b); return { ...b, plan: p }; };
 
 export default async function handler(req, res) {
@@ -50,11 +50,15 @@ export default async function handler(req, res) {
         b.reset_pickup = true;
       }
       if (b.reset_pickup) { const p = plan({ ...cur, ...patch, pickup_at: null }); patch.pickup_at = new Date(p.pickupAt).toISOString(); }
+      if (b.price !== undefined) patch.price = b.price === '' || b.price === null ? null : Math.max(0, Math.min(99999, Math.round(Number(b.price) || 0)));
       if (typeof b.owner_note === 'string') patch.owner_note = b.owner_note.slice(0, 500);
       const [nb] = await rest(`luo_bookings?code=eq.${encodeURIComponent(code)}`, { method: 'PATCH', body: patch, prefer: 'return=representation' });
       let pushed = null;
       if (patch.status === 'confirmed' && cur.status !== 'confirmed' && nb.line_user_id) {
         pushed = await push(nb.line_user_id, [{ type: 'text', text: customerConfirmed(nb) }]);
+      }
+      if (patch.status === 'done' && cur.status !== 'done' && nb.line_user_id && !nb.feedback) {
+        pushed = await push(nb.line_user_id, [rateAsk(nb.code)]);
       }
       return res.status(200).json({ booking: withPlan(nb), pushed });
     }

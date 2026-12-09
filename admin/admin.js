@@ -1,4 +1,5 @@
 import { fmt, taipeiParts, SERVICE_LABEL, AIRPORTS } from '/lib/plan.js';
+import { bagText, seatText, money } from '/lib/price.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -268,7 +269,12 @@ function drawDetail({ booking: b, photos, siblings }) {
       <dt>地址</dt><dd>${esc(b.address || '')}（${esc(b.area || '')}）</dd>
       ${[b.phone2 && `<dt>備用電話</dt><dd><a href="tel:${b.phone2}">${esc(b.phone2)}</a></dd>`, b.line_id && `<dt>LINE ID</dt><dd>${esc(b.line_id)}</dd>`, b.whatsapp && `<dt>WhatsApp</dt><dd><a href="https://wa.me/${b.whatsapp.replace(/[^\d]/g, '')}" target="_blank" rel="noopener">${esc(b.whatsapp)}</a></dd>`].filter(Boolean).join('')}
       <dt>聯絡偏好</dt><dd>${esc(b.contact_pref || '電話')}</dd>
-      <dt>乘客</dt><dd>${b.passengers} 人・行李 ${b.luggage} 件${b.child_seat ? `・兒童座椅 ${b.child_seat}` : ''}・${esc(b.car_type)}</dd>
+      <dt>乘客</dt><dd>${b.passengers} 人・${esc(bagText(b))}</dd>
+      <dt>車款</dt><dd>${esc(b.car_type)}</dd>
+      ${b.child_seat ? `<dt>安全座椅</dt><dd class="hl">${esc(seatText(b))}</dd>` : ''}
+      ${b.extra_stop ? `<dt>加點</dt><dd class="hl">${esc(b.extra_stop)}</dd>` : ''}
+      <dt>車資</dt><dd>${b.price != null ? `<b>${money(b.price)}</b>（已報價）` : b.est_price ? `參考 ${money(b.est_price)}${b.trip_group ? '（來回合計）' : ''}` : '要報價'}・付${esc(b.pay_method || '現金')}</dd>
+      ${b.feedback?.score ? `<dt>客人評分</dt><dd>${'★'.repeat(b.feedback.score)}${'☆'.repeat(5 - b.feedback.score)}　備水${b.feedback.water ? '有' : b.feedback.water === false ? '沒有' : '-'}・濕紙巾${b.feedback.wipe ? '有' : b.feedback.wipe === false ? '沒有' : '-'}・留LINE${b.feedback.line ? '有' : b.feedback.line === false ? '沒有' : '-'}</dd>` : ''}
       ${b.note ? `<dt>備註</dt><dd>${esc(b.note)}</dd>` : ''}
       <dt>會員</dt><dd>${b.line_user_id ? '是（LINE 已綁定，確認後自動通知客人）' : '不是（從網頁預約，確認後請自己聯絡客人）'}</dd>
     </dl>
@@ -278,6 +284,7 @@ function drawDetail({ booking: b, photos, siblings }) {
       <label>${b.service === 'pickup' ? '機場就位時間' : '接人時間'}<input type="datetime-local" id="ePick" value="${toLocalInput(p.pickupAt)}"></label>
       <label>車程（分鐘）<input type="number" id="eTravel" min="5" max="600" value="${p.travel}" inputmode="numeric"></label>
     </div>
+    <label>報給客人的車資（元，確認時會一起傳給客人）<input type="number" id="ePrice" inputmode="numeric" min="0" max="99999" value="${b.price ?? b.est_price ?? ''}" placeholder="例：1600"></label>
     <label>司機備註（客人看不到）<textarea id="eNote" rows="2">${esc(b.owner_note || '')}</textarea></label>
     <div class="acts">
       <button class="btn line" data-act="save">儲存調整</button>
@@ -302,15 +309,15 @@ function drawDetail({ booking: b, photos, siblings }) {
     const act = e.target.closest('[data-act]')?.dataset.act; if (!act) return;
     if (act === 'ics') return icsDownload(b);
     const payload = { code: b.code };
-    if (act === 'save') Object.assign(payload, { pickup_at: new Date(`${$('#ePick').value}:00+08:00`).toISOString(), travel_min: Number($('#eTravel').value), owner_note: $('#eNote').value });
+    if (act === 'save') Object.assign(payload, { pickup_at: new Date(`${$('#ePick').value}:00+08:00`).toISOString(), travel_min: Number($('#eTravel').value), owner_note: $('#eNote').value, price: $('#ePrice').value });
     else if (act === 'reset') Object.assign(payload, { travel_min: Number($('#eTravel').value), reset_pickup: true });
     else if (act === 'reestimate') payload.reestimate = true;
-    else payload.status = act;
+    else { payload.status = act; if (act === 'confirmed' && $('#ePrice').value !== '') payload.price = $('#ePrice').value; }
     try {
       const r = await api('/api/admin', { method: 'POST', body: JSON.stringify(payload) });
       await reloadList();
       drawDetail({ booking: r.booking, photos, siblings });
-      $('#dmsg').textContent = r.message ? r.message : act === 'reestimate' ? `已用地圖重算：車程 ${r.booking.plan.travel} 分鐘，接人時間跟著改了。` : act === 'confirmed' ? (r.pushed?.ok ? '已確認，LINE 確認訊息已傳給客人。' : '已確認。客人沒有綁 LINE，記得打電話告知上車時間。') : '已儲存。';
+      $('#dmsg').textContent = r.message ? r.message : act === 'reestimate' ? `已用地圖重算：車程 ${r.booking.plan.travel} 分鐘，接人時間跟著改了。` : act === 'done' ? (r.pushed?.ok ? '已完成，評分問卷已傳給客人。' : '已完成。') : act === 'confirmed' ? (r.pushed?.ok ? '已確認，LINE 確認訊息（含車資）已傳給客人。' : '已確認。客人沒有綁 LINE，記得打電話告知上車時間。') : '已儲存。';
     } catch (err) { if (err.message !== 'login') $('#dmsg').textContent = err.message; }
   };
 }

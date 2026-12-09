@@ -1,11 +1,11 @@
 // LINE webhook：加好友歡迎、圖文選單 postback（kw:xxx，不在聊天室送字）、關鍵字、
 // 客人傳預約編號 → 綁定這筆預約（之後確認通知推到這裡）、司機打「綁定 <碼>」→ 新預約推給他
 import { timingSafeEqual, createHash } from 'node:crypto';
-import { verifySignature, reply } from '../lib/line.js';
+import { verifySignature, reply, push } from '../lib/line.js';
 import { readRaw, SITE } from '../lib/http.js';
 import { rest } from '../lib/supa.js';
-import { setOwner } from '../lib/owner.js';
-import { legLines } from '../lib/messages.js';
+import { setOwner, ownerId } from '../lib/owner.js';
+import { legLines, FB_Q, fbAsk } from '../lib/messages.js';
 import { memberToken, touchMember } from '../lib/member.js';
 
 export const config = { api: { bodyParser: false } };
@@ -60,8 +60,8 @@ function bookButton(text) {
 
 export const ANSWERS = {
   '預約': () => [bookButton('機場接送、包車都可以線上預約。\n填好班機並上傳訂位截圖，司機核對後回覆確認。')],
-  '價目': () => [{ type: 'text', text: '車資依上下車地點、車型、時段計算。\n線上預約填好地址送出，司機會回覆報價，確認後才算成立。' }],
-  '車型': () => [{ type: 'text', text: '車型：賓士 10 人座\n最多可載 9 位乘客，全家出國、大件行李、高爾夫球袋都放得下。\n兒童座椅可加裝，預約時選即可。' }],
+  '價目': () => [{ type: 'text', text: '桃園市出發參考價：\n送機：不指定車款 1,200 元、指定賓士 1,400 元\n接機：送機價格再加 300 元\n安全座椅：每張 200 元\n\n不指定車款時，賓士有空也會免費升級。\n其他縣市、包車、加點由司機報價；出發前 24 小時內的臨時預約可能加收。\n線上預約會自動算參考車資，金額以司機確認為準。' }],
+  '車型': () => [{ type: 'text', text: '車型：賓士 10 人座\n最多可載 9 位乘客，全家出國、大件行李、高爾夫球袋都放得下。\n安全座椅可加裝（每張 200 元），預約時選孩子年齡，司機會準備反向、正向座椅或增高墊。' }],
   '須知': () => [{ type: 'text', text: '1. 送機：國際線建議起飛前 2.5 小時到機場，國內線 1 小時。\n2. 接機：司機會留意班機落地時間，延誤也會等。\n3. 凌晨班機請特別確認日期，00:00 之後算隔天。\n4. 班機改時間請直接在這裡傳訊息。' }],
   '聯絡': () => [contactCard('可以用 LINE 免費通話，也可以打手機。\n司機開車沒接到，請直接在這裡留言。')],
   '分享': () => [shareCard()],
@@ -118,12 +118,30 @@ async function bindBooking(uid, code) {
   return [{ type: 'text', text: `已收到 ${code}，之後的確認通知會傳到這裡。\n\n${lines}\n\n司機核對截圖後會再通知您上車時間。` }, memberCard(uid, '已經幫您建好會員。下次預約按「預約新行程」，姓名電話地址會自動帶入。')];
 }
 
+async function feedback(uid, pb) {
+  const [kind, code, a, b] = pb.split(':');
+  const [bk] = await rest(`luo_bookings?code=eq.${encodeURIComponent(code)}&select=code,name,line_user_id,feedback`);
+  if (!bk || bk.line_user_id !== uid) return [{ type: 'text', text: '找不到這趟預約。' }];
+  const fb = { ...(bk.feedback || {}) };
+  if (kind === 'rate') fb.score = Math.max(1, Math.min(5, Number(a) || 5));
+  else if (FB_Q.some(([k]) => k === a)) fb[a] = b === '1';
+  fb.at = new Date().toISOString();
+  await rest(`luo_bookings?code=eq.${encodeURIComponent(code)}`, { method: 'PATCH', body: { feedback: fb }, prefer: 'return=minimal' });
+  const next = FB_Q.findIndex(([k]) => fb[k] === undefined);
+  if (next >= 0) return [fbAsk(code, next)];
+  const owner = await ownerId();
+  if (owner && kind === 'fb') await push(owner, [{ type: 'text', text: `${bk.name}（${code}）評分 ${fb.score || '-'} 分｜備水 ${fb.water ? '有' : '沒有'}｜濕紙巾 ${fb.wipe ? '有' : '沒有'}｜留 LINE ${fb.line ? '有' : '沒有'}` }]).catch(() => {});
+  return [bookButton('謝謝您的回饋，司機都會看到。\n下次預約直接按下方選單「線上預約」，資料會自動帶入。')];
+}
+
 async function handle(ev) {
   const uid = ev.source?.userId;
   if (ev.type === 'follow') return reply(ev.replyToken, [bookButton('謝謝加入。機場接送、專車預約都可以在這裡完成。\n下方選單按「線上預約」就能開始。')]);
   let key = null; let text = '';
   if (ev.type === 'postback' && String(ev.postback?.data || '').startsWith('kw:')) key = ev.postback.data.slice(3);
   if (ev.type === 'message' && ev.message?.type === 'text') { text = ev.message.text.trim(); key = match(text); }
+  const pb = ev.type === 'postback' ? String(ev.postback?.data || '') : '';
+  if (uid && /^(rate|fb):/.test(pb)) return reply(ev.replyToken, await feedback(uid, pb));
   const bind = /^綁定\s*(\S+)$/.exec(text);
   if (bind && uid && process.env.OWNER_BIND_CODE && same(bind[1], process.env.OWNER_BIND_CODE)) {
     await setOwner(uid);

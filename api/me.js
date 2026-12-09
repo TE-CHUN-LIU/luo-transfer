@@ -4,7 +4,7 @@ import { rest } from '../lib/supa.js';
 import { plan } from '../lib/plan.js';
 import { body } from '../lib/http.js';
 
-const COLS = 'code,trip_group,leg,status,service,flight_no,flight_kind,airport,flight_time,start_at,end_at,address,area,passengers,luggage,child_seat,car_type,pickup_at,travel_min';
+const COLS = 'code,trip_group,leg,status,service,flight_no,flight_kind,airport,flight_time,start_at,end_at,address,area,passengers,luggage,child_seat,car_type,pickup_at,travel_min,car_pref,bags,kid_ages,pay_method,est_price,price';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');

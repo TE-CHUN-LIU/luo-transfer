@@ -67,12 +67,37 @@
         <label><input type="radio" name="contact_pref" value="WhatsApp"><span>WhatsApp</span></label>
       </div>
     </div>
-    <div class="grid3">
-      <label>乘客人數<select name="passengers"></select></label>
-      <label>行李件數<select name="luggage"></select></label>
-      <label>兒童座椅<select name="child_seat"><option value="0">不用</option><option>1</option><option>2</option></select></label>
+  </section>
+
+  <section class="card">
+    <h2><span class="no" id="noPax">5</span>乘客、行李與車款</h2>
+    <div class="grid2">
+      <label>乘客人數（含小孩）<select name="passengers"></select></label>
+      <label>安全座椅（每張 200 元）<select name="child_seat"><option value="0">不用</option><option>1</option><option>2</option><option>3</option></select></label>
     </div>
-    <p class="hint car">車型：賓士 10 人座，最多可載 9 位乘客，大件行李也放得下。</p>
+    <div class="grid3" id="kids"></div>
+    <p class="hint" id="kidHint" hidden>選孩子年齡，司機會照年齡準備反向、正向座椅或增高墊，出發前先裝好。</p>
+    <div class="grid3">
+      <label>大行李 28 吋以上<select name="bag_l"></select></label>
+      <label>中行李 24-27 吋<select name="bag_m"></select></label>
+      <label>登機箱、小件<select name="bag_s"></select></label>
+    </div>
+    <p class="hint">行李尺寸請照實填，司機才能確認放不放得下。</p>
+    <div class="pref">車款
+      <div class="seg sm" role="radiogroup">
+        <label><input type="radio" name="car_pref" value="any" checked><span>不指定<small>賓士有空免費升級</small></span></label>
+        <label><input type="radio" name="car_pref" value="benz"><span>指定賓士<small>多 200 元</small></span></label>
+      </div>
+    </div>
+    <p class="hint car">車型：大車最多可載 9 位乘客，大件行李、高爾夫球袋都放得下。</p>
+    <label class="chk"><input type="checkbox" id="stopChk"> 中途要再接一位（加點）</label>
+    <label id="stopBox" hidden>加點地址、人數、行李<input name="extra_stop" maxlength="120" placeholder="例：中壢區龍門街，2 人 2 件 29 吋"></label>
+    <div class="pref">付款方式
+      <div class="seg sm" role="radiogroup">
+        <label><input type="radio" name="pay_method" value="現金" checked><span>現金</span></label>
+        <label><input type="radio" name="pay_method" value="轉帳"><span>轉帳</span></label>
+      </div>
+    </div>
     <label>備註<textarea name="note" rows="2" maxlength="300" placeholder="例：有寵物、要停兩個點、行李有高爾夫球袋"></textarea></label>
     <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
   </section>
@@ -80,7 +105,7 @@
   <section class="card summary" id="sum"></section>
   <p class="err" id="err" role="alert"></p>
   <button class="btn gold big" id="go" type="submit">確認時間，送出預約</button>
-  <p class="fine">送出後司機會回覆確認與車資，確認後才算成立。</p>
+  <p class="fine">畫面上的車資是參考價，司機確認後回覆的金額才算數。<br>您傳送的資料只有司機看得到，不會給其他客人。</p>
 </form>
 
 <section class="card done" id="done" hidden>

@@ -39,6 +39,7 @@ export default async function handler(req, res) {
       code: data.legs.length > 1 ? `${c}-${i + 1}` : c, trip_group: group, leg: data.legs.length > 1 ? (i ? 'return' : 'go') : null,
       name: data.name, phone: data.phone, line_user_id: data.line_user_id, passengers: data.passengers, luggage: data.luggage,
       child_seat: data.child_seat, car_type: data.car_type, note: data.note, photos, ...leg,
+      car_pref: data.car_pref, bags: data.bags, kid_ages: data.kid_ages, extra_stop: data.extra_stop, pay_method: data.pay_method, est_price: data.est_price,
       phone2: data.phone2, line_id: data.line_id, whatsapp: data.whatsapp, contact_pref: data.contact_pref,
     };
     if (etas[i]) { row.travel_min = etas[i].minutes; row.eta_source = etas[i].source; row.eta_km = etas[i].km; }

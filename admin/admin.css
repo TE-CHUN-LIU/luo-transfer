@@ -106,3 +106,4 @@ body.lock{overflow:hidden}
 .mday.today{border-color:var(--gold);border-width:2px}
 .mday.hasbad i{background:var(--red);color:#fff}
 h3.mlist{font-size:17px;color:var(--gold);margin:4px 0 8px}
+.kv dd.hl{color:var(--gold);font-weight:700}
