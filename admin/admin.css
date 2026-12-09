@@ -107,3 +107,17 @@ body.lock{overflow:hidden}
 .mday.hasbad i{background:var(--red);color:#fff}
 h3.mlist{font-size:17px;color:var(--gold);margin:4px 0 8px}
 .kv dd.hl{color:var(--gold);font-weight:700}
+
+/* 兩位司機（2026-12-09） */
+.dchip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:13px;font-weight:700;line-height:1.5;border:1px solid transparent;margin-right:6px;white-space:nowrap}
+.dchip.c-gold{background:#f2c94c;color:#121212}
+.dchip.c-blue{background:#4c8df2;color:#fff}
+.dchip.c-green{background:#3fb37f;color:#fff}
+.dchip.none{background:transparent;color:#f2994a;border-color:#f2994a}
+.dchip.big{font-size:16px;padding:10px 16px;cursor:pointer;opacity:.55}
+.dchip.big[aria-pressed=true]{opacity:1;outline:2px solid #fff;outline-offset:2px}
+.dpick{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.dfilter{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.dfilter button{padding:7px 12px;border-radius:999px;border:1px solid #444;background:transparent;color:inherit;font-size:14px;cursor:pointer}
+.dfilter button[aria-pressed=true]{background:#f2c94c;color:#121212;border-color:#f2c94c;font-weight:700}
+.drv .grid2{margin-top:6px}

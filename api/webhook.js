@@ -145,7 +145,16 @@ async function handle(ev) {
   const bind = /^綁定\s*(\S+)$/.exec(text);
   if (bind && uid && process.env.OWNER_BIND_CODE && same(bind[1], process.env.OWNER_BIND_CODE)) {
     await setOwner(uid);
+    await rest('luo_drivers?sort=eq.1', { method: 'PATCH', body: { line_user_id: uid }, prefer: 'return=minimal' }).catch(() => {});
     return reply(ev.replyToken, [{ type: 'text', text: '綁定完成。之後有新預約會推到這個聊天室。' }]);
+  }
+  if (bind && uid) { // 其他司機：「綁定 <六碼>」→ 派給他的車程推到他的 LINE
+    const [d] = await rest(`luo_drivers?bind_code=eq.${encodeURIComponent(bind[1].replace(/\s/g, ''))}&select=id,name`);
+    if (d) {
+      await rest(`luo_drivers?id=eq.${d.id}`, { method: 'PATCH', body: { line_user_id: uid }, prefer: 'return=minimal' });
+      return reply(ev.replyToken, [{ type: 'text', text: `${d.name}，綁定完成。之後派給你的車程會傳到這裡，出車要的資料都在訊息裡。` }]);
+    }
+    return reply(ev.replyToken, [{ type: 'text', text: '綁定碼不對，請跟羅先生再確認一次。' }]);
   }
   const code = /\b(LT[0-9A-F]{6}|SAMPLE\d)\b/i.exec(text)?.[1]?.toUpperCase();
   if (code && uid) return reply(ev.replyToken, await bindBooking(uid, code));

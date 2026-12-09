@@ -34,6 +34,7 @@
       <button data-tab="pending" role="tab">待確認 <b id="pcount"></b></button>
       <button data-tab="all" role="tab">全部</button>
       <button data-tab="members" role="tab">客人</button>
+      <button data-tab="drivers" role="tab">司機</button>
     </nav>
   </header>
   <main class="wrap wide">
@@ -50,13 +51,15 @@
         <button class="btn line sm" id="nextW">下一週</button>
       </div>
       <button class="btn line sm" id="todayBtn" hidden>回到今天</button>
+      <div class="dfilter" id="dfilter" role="group" aria-label="看哪位司機"></div>
       <div class="month" id="month" hidden></div>
       <div class="strip" id="strip"></div>
       <div id="agenda"></div>
-      <p class="fine legend"><i class="lg prep"></i>出發準備　<i class="lg go"></i>接人／就位　<i class="lg busy"></i>車子佔用　<i class="lg bad"></i>撞期</p>
+      <p class="fine legend"><i class="lg prep"></i>出發準備　<i class="lg go"></i>接人／就位　<i class="lg busy"></i>車子佔用　<i class="lg bad"></i>撞期（同一位司機重疊，或車子不夠）</p>
     </div>
     <div id="tab-pending" class="tab" hidden><div id="plist"></div></div>
     <div id="tab-all" class="tab" hidden><div id="alist"></div></div>
+    <div id="tab-drivers" class="tab" hidden><p class="hint">派車給司機後，他的 LINE 會收到這趟的完整資料（時間、地址、客人電話、導航），不用登入後台。</p><div id="dlist"></div></div>
     <div id="tab-members" class="tab" hidden><p class="hint">從官方 LINE 預約或按過「我的預約」的客人，會自動變成會員。</p><div id="mlist"></div></div>
   </main>
   <footer class="foot">系統製作　家群企業　<a href="#" id="logout">登出</a></footer>

@@ -52,3 +52,12 @@ test('有座椅但沒選年齡會擋；寫入參考車資', () => {
   assert.equal(ok.data.est_price, 1600);
   assert.ok(checkBooking({ ...ok, ...base, ack_price: false, child_seat: 0 }).errors.some((e) => e.includes('司機確認')));
 });
+import { conflicts } from '../lib/plan.js';
+test('兩位司機撞期：同司機重疊才算；未派車只在超過司機人數時算', () => {
+  const mk = (code, h, driver_id) => ({ code, status: 'confirmed', service: 'charter', start_at: `2026-12-20T0${h}:00:00Z`, end_at: `2026-12-20T0${h + 2}:00:00Z`, pickup_at: `2026-12-20T0${h}:00:00Z`, address: 'x', area: '桃園市', driver_id });
+  assert.deepEqual(conflicts([mk('A', 1, 1), mk('B', 2, 2)], 2), []);            // 不同司機同時段：可以
+  assert.equal(conflicts([mk('A', 1, 1), mk('B', 2, 1)], 2).length, 1);          // 同司機重疊：撞期
+  assert.deepEqual(conflicts([mk('A', 1, null), mk('B', 2, null)], 2), []);      // 兩趟未派車、兩位司機：還排得下
+  assert.equal(conflicts([mk('A', 1, null), mk('B', 2, null), mk('C', 2, null)], 2).length > 0, true); // 三趟同時段：車子不夠
+  assert.equal(conflicts([mk('A', 1, null), mk('B', 2, null)], 1).length, 1);    // 只有一位司機時照舊
+});
