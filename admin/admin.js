@@ -76,7 +76,7 @@ function card(b, bad) {
   const what = b.service === 'charter' ? `${esc(b.address)}` : `${esc(b.flight_no || '班機未填')}　${b.service === 'dropoff' ? '起飛' : '抵達'} ${hm(b.flight_time)}　${esc((b.airport || '').replace('桃園機場 ', '桃園'))}`;
   return `<a class="trip s-${b.status}${bad ? ' bad' : ''}${b.is_sample ? ' sample' : ''}" href="#b=${b.code}" data-open="${b.code}">
     <div class="trow"><span class="tag">${SERVICE_LABEL[b.service]}</span><b class="tt">${hm(p.prepAt)} 準備 → ${hm(p.pickupAt)} ${b.service === 'pickup' ? '就位' : '接人'}</b><span class="st">${STATUS[b.status]}</span></div>
-    <div class="tmeta">${esc(b.name)}${b.is_sample ? '（範例）' : ''}・${b.passengers} 人 ${b.luggage} 件・${what}</div>
+    <div class="tmeta">${esc(b.name)}・${b.passengers} 人 ${b.luggage} 件・${what}</div>
     <div class="bar" title="車子佔用 ${hm(p.blockStart)}–${hm(p.blockEnd)}"><i class="seg-prep" style="left:0;width:${pct(p.pickupAt)}"></i><i class="seg-go" style="left:${pct(p.pickupAt)};width:2%"></i><span class="bend">佔用到 ${hm(p.blockEnd)}</span></div>
     ${bad ? '<div class="badtxt">和另一趟時間重疊，請確認排得過來</div>' : ''}
     ${b.photos?.length ? `<div class="ph">截圖 ${b.photos.length} 張</div>` : b.service !== 'charter' ? '<div class="ph none">沒有截圖</div>' : ''}

@@ -11,6 +11,7 @@ body.lock{overflow:hidden}
 .next{border-color:var(--gold);background:#1c1910}
 .nlabel{color:var(--gold);font-size:13px}
 .nmain{font-size:17px}.nmain b{font-size:22px}
+.nmain span{white-space:nowrap}
 .nmain .urgent{color:var(--red);font-weight:800}
 .nsub{color:var(--mute);font-size:14px;margin-top:4px}
 .nsub a{color:var(--gold)}
