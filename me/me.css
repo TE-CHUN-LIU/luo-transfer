@@ -1,0 +1,19 @@
+.hero.slim{padding:28px 20px 20px}
+.hero.slim h1{font-size:clamp(22px,6vw,30px)}
+body{font-size:17px}
+.bk{border-top:1px solid var(--line);padding:12px 0}
+.bk:first-child{border-top:0;padding-top:0}
+.bk .t{font-size:20px;font-weight:800}
+.bk .t small{font-size:14px;color:var(--mute);font-weight:400;margin-left:6px}
+.bk .m{color:var(--mute);font-size:15px;margin:4px 0 8px;overflow-wrap:anywhere}
+.bk .st{display:inline-block;padding:2px 10px;border-radius:8px;font-size:14px;font-weight:700;background:#2b2618;color:var(--gold)}
+.bk .st.pending{background:#3a2a12;color:#ffb347}
+.bk .st.cancelled{background:#2a2a2a;color:#999}
+.bk .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.bk .row .btn{flex:1 1 140px;min-height:48px;font-size:16px}
+.empty{color:#777;margin:0}
+h3.sm{font-size:15px;color:var(--gold);margin:18px 0 8px}
+.addr{margin:0;padding-left:20px;color:var(--ink);font-size:15px}
+.addr li{margin:0 0 6px;overflow-wrap:anywhere}
+.acts2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#newBook{margin-bottom:14px}

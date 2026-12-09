@@ -112,7 +112,22 @@ function renderLists() {
 function render() {
   renderNext(); renderCal(); renderLists();
   document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.tab === state.tab)));
-  ['cal', 'pending', 'all'].forEach((t) => { $(`#tab-${t}`).hidden = t !== state.tab; });
+  ['cal', 'pending', 'all', 'members'].forEach((t) => { $(`#tab-${t}`).hidden = t !== state.tab; });
+  if (state.tab === 'members') loadMembers();
+}
+
+async function loadMembers() {
+  try {
+    const { members } = await api('/api/admin?members=1');
+    const tel = (p) => String(p || '').replace(/[^\d+]/g, '');
+    $('#mlist').innerHTML = members.length ? members.map((m) => `<div class="card mem">
+      <div class="trow"><b class="tt">${esc(m.name || '（還沒留姓名）')}</b><span class="st">搭乘 ${m.booking_count} 次</span></div>
+      <div class="tmeta">${m.last_booking_at ? `最近預約 ${fmt(new Date(m.last_booking_at).getTime())}` : '還沒預約過'}・希望用${esc(m.contact_pref || '電話')}聯絡</div>
+      <div class="tmeta">${[m.phone2 && `備用 ${esc(m.phone2)}`, m.line_id && `LINE ${esc(m.line_id)}`, m.whatsapp && `WhatsApp ${esc(m.whatsapp)}`].filter(Boolean).join('｜')}</div>
+      ${(m.addresses || []).length ? `<div class="tmeta">常用地址：${m.addresses.map(esc).join('、')}</div>` : ''}
+      <div class="acts">${m.phone ? `<a class="btn gold" href="tel:${tel(m.phone)}">打給 ${esc(m.phone)}</a>` : ''}${m.whatsapp ? `<a class="btn line" href="https://wa.me/${tel(m.whatsapp).replace('+', '')}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div>
+    </div>`).join('') : '<p class="empty">還沒有會員</p>';
+  } catch (e) { if (e.message !== 'login') $('#mlist').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 
 // 分頁切換寫進瀏覽紀錄，按返回回到上一個分頁
@@ -191,9 +206,11 @@ function drawDetail({ booking: b, photos, siblings }) {
       ${b.flight_no ? `<dt>班機</dt><dd>${esc(b.flight_no)}　<a href="https://www.google.com/search?q=${encodeURIComponent(b.flight_no + ' 班機動態')}" target="_blank" rel="noopener">查班機動態</a></dd>` : ''}
       ${b.airport ? `<dt>機場</dt><dd>${esc(b.airport)}</dd>` : ''}
       <dt>地址</dt><dd>${esc(b.address || '')}（${esc(b.area || '')}）</dd>
+      ${[b.phone2 && `<dt>備用電話</dt><dd><a href="tel:${b.phone2}">${esc(b.phone2)}</a></dd>`, b.line_id && `<dt>LINE ID</dt><dd>${esc(b.line_id)}</dd>`, b.whatsapp && `<dt>WhatsApp</dt><dd><a href="https://wa.me/${b.whatsapp.replace(/[^\d]/g, '')}" target="_blank" rel="noopener">${esc(b.whatsapp)}</a></dd>`].filter(Boolean).join('')}
+      <dt>聯絡偏好</dt><dd>${esc(b.contact_pref || '電話')}</dd>
       <dt>乘客</dt><dd>${b.passengers} 人・行李 ${b.luggage} 件${b.child_seat ? `・兒童座椅 ${b.child_seat}` : ''}・${esc(b.car_type)}</dd>
       ${b.note ? `<dt>備註</dt><dd>${esc(b.note)}</dd>` : ''}
-      <dt>LINE</dt><dd>${b.line_user_id ? '已綁定，確認後會自動通知客人' : '從網頁預約，確認後請自己打電話或傳訊息'}</dd>
+      <dt>會員</dt><dd>${b.line_user_id ? '是（LINE 已綁定，確認後自動通知客人）' : '不是（從網頁預約，確認後請自己聯絡客人）'}</dd>
     </dl>
     <h3>調整時間</h3>
     <p class="hint">車程 ${p.travel} 分鐘：${b.eta_source === 'google' ? `Google 地圖含路況估算${b.eta_km ? `，${b.eta_km} 公里` : ''}` : b.eta_source === 'osm' ? `地圖路線估算${b.eta_km ? `，${b.eta_km} 公里` : ''}，已加塞車緩衝` : '依縣市預設'}。</p>

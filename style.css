@@ -68,3 +68,8 @@ input[type=datetime-local]{min-width:0;-webkit-appearance:none;appearance:none}
 .sheet li.sumli h2{display:none}
 .sheet .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .foot{text-align:center;color:#666;font-size:12px;padding:10px 0 30px}
+.pref{font-size:14px;color:var(--mute);margin:0 0 14px}
+.pref .seg{margin-top:6px}
+.seg.sm span{font-size:15px;padding:10px 4px}
+.member{margin:-4px 0 14px;padding:10px 12px;border-radius:10px;background:#17150e;border:1px solid #4a3f1c;color:#e9e1c9;font-size:14px}
+.member b{color:var(--gold)}

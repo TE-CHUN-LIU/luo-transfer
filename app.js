@@ -5,7 +5,11 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const form = $('#f');
 let cfg = { liffId: '', ownerPhone: '0906800735', lineUrl: 'https://lin.ee/WhIHjBQ' };
 let lineUserId = '';
-let uploaded = null; // 已上傳的截圖路徑（確認視窗回去改時不用重傳）
+let uploaded = null;
+// 會員票：從官方 LINE「我的預約」帶進來（#t=），存在這個分頁
+const MT_KEY = 'luo:mt';
+let memberT = '';
+(function () { const m = /[#&]t=([^&]+)/.exec(location.hash); if (m) { memberT = decodeURIComponent(m[1]); try { sessionStorage.setItem(MT_KEY, memberT); } catch {} history.replaceState(null, '', location.pathname + location.search); } else { try { memberT = sessionStorage.getItem(MT_KEY) || ''; } catch {} } })(); // 已上傳的截圖路徑（確認視窗回去改時不用重傳）
 
 // ---------- 表單骨架 ----------
 function opts(sel, list, val) { sel.innerHTML = list.map((x) => `<option${x === val ? ' selected' : ''}>${x}</option>`).join(''); }
@@ -15,8 +19,8 @@ for (const i of [0, 1]) {
   opts($('[name=airport]', box), AIRPORTS, '桃園機場 第二航廈');
   opts($('[name=area]', box), AREAS, '台北市');
 }
-opts($('[name=passengers]'), Array.from({ length: 8 }, (_, i) => String(i + 1)), '1');
-opts($('[name=luggage]'), Array.from({ length: 11 }, (_, i) => String(i)), '1');
+opts($('[name=passengers]'), Array.from({ length: 9 }, (_, i) => String(i + 1)), '1');
+opts($('[name=luggage]'), Array.from({ length: 16 }, (_, i) => String(i)), '1');
 
 const svc = () => $('[name=service]:checked').value;
 const round = () => svc() === 'dropoff' && $('#roundTrip').checked;
@@ -189,7 +193,8 @@ function payload(confirmed) {
   const fd = new FormData(form);
   return {
     name: fd.get('name'), phone: fd.get('phone'), passengers: fd.get('passengers'), luggage: fd.get('luggage'), child_seat: fd.get('child_seat'),
-    car_type: fd.get('car_type'), note: fd.get('note'), website: fd.get('website'), line_user_id: lineUserId,
+    note: fd.get('note'), website: fd.get('website'), line_user_id: lineUserId, t: memberT,
+    phone2: fd.get('phone2'), line_id: fd.get('line_id'), whatsapp: fd.get('whatsapp'), contact_pref: fd.get('contact_pref'),
     legs: round() ? [legData(0), legData(1)] : [legData(0)], photos: uploaded || [], confirmed,
   };
 }
@@ -220,7 +225,8 @@ function showDone(j) {
   form.hidden = true; $('#done').hidden = false;
   $('#doneCode').textContent = `預約編號 ${j.code}`;
   $('#doneLegs').innerHTML = j.legs.map((l) => `<p><span class="tag">${({ dropoff: '送機', pickup: '接機', charter: '包車' })[l.service]}</span> ${l.service === 'pickup' ? '司機就位' : '上車'} ${fmt(l.pickup_at)}</p>`).join('');
-  if (cfg.lineBasicId && !lineUserId) {
+  if (j.member) { $('#doneMe').hidden = false; $('#doneLine').hidden = true; }
+  else if (cfg.lineBasicId && !lineUserId) {
     // 把預約編號傳進官方 LINE，之後確認通知就推得到這位客人
     $('#doneLine').href = `https://line.me/R/oaMessage/${cfg.lineBasicId}/?${encodeURIComponent(`我的預約編號 ${j.code}`)}`;
     $('#doneLine').textContent = '把預約編號傳到官方 LINE';
@@ -245,6 +251,32 @@ form.addEventListener('submit', (e) => { e.preventDefault(); send(false); });
     };
     document.head.append(s);
   }
+})();
+
+// 會員：自動帶入姓名、電話、聯絡方式、常用地址；「再訂一次」帶入上次行程
+(async () => {
+  if (!memberT) return;
+  try {
+    const r = await fetch(`/api/me?t=${encodeURIComponent(memberT)}`);
+    if (!r.ok) { try { sessionStorage.removeItem(MT_KEY); } catch {} memberT = ''; return; }
+    const j = await r.json(); const m = j.member;
+    const set = (n, v) => { const el = form.querySelector(`[name=${n}]`); if (el && v && !el.value) el.value = v; };
+    set('name', m.name); set('phone', m.phone); set('phone2', m.phone2); set('line_id', m.line_id); set('whatsapp', m.whatsapp);
+    if (m.contact_pref) { const r2 = form.querySelector(`[name=contact_pref][value="${m.contact_pref}"]`); if (r2) r2.checked = true; }
+    $('#myAddr').innerHTML = (m.addresses || []).map((a) => `<option value="${a.replace(/"/g, '&quot;')}"></option>`).join('');
+    const again = new URLSearchParams(location.search).get('again');
+    const src = again && [...j.upcoming, ...j.past].find((x) => x.code === again);
+    if (src) {
+      const svcEl = form.querySelector(`[name=service][value=${src.service}]`); if (svcEl) svcEl.checked = true;
+      layout();
+      const box = $('#leg0');
+      for (const n of ['airport', 'flight_kind', 'area', 'address']) if (src[n]) $(`[name=${n}]`, box).value = src[n];
+      for (const n of ['passengers', 'luggage', 'child_seat']) if (src[n] != null) form.querySelector(`[name=${n}]`).value = String(src[n]);
+    } else if (m.addresses?.[0]) set('address', m.addresses[0]);
+    $('#memberBar').hidden = false;
+    $('#memberBar').innerHTML = `<b>${(m.name || '會員').replace(/[<>&]/g, '')}</b> 您好，資料已自動帶入${m.booking_count ? `（已搭乘 ${m.booking_count} 次）` : ''}。確認通知會傳到您的 LINE。`;
+    autoArea($('#leg0')); askEta(0); refresh();
+  } catch { /* 帶不進來就當一般預約 */ }
 })();
 
 // 預設時間：明天早上 08:00

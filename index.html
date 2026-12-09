@@ -48,18 +48,29 @@
 
   <section class="card">
     <h2><span class="no" id="noWho">4</span>乘客與聯絡方式</h2>
+    <p class="member" id="memberBar" hidden></p>
     <div class="grid2">
       <label>聯絡人姓名<input name="name" autocomplete="name" required maxlength="30" placeholder="王小明"></label>
-      <label>手機<input name="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="0912345678"></label>
+      <label>手機<input name="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="0912345678 或 +852…"></label>
+    </div>
+    <div class="grid2">
+      <label>備用電話（選填）<input name="phone2" type="tel" inputmode="tel" placeholder="家人或同行者"></label>
+      <label>LINE ID（選填）<input name="line_id" autocapitalize="off" maxlength="40" placeholder="例：luo0906"></label>
+    </div>
+    <label>WhatsApp（選填，國外朋友常用）<input name="whatsapp" type="tel" inputmode="tel" placeholder="+886 906 800 735"></label>
+    <div class="pref">希望司機怎麼聯絡你
+      <div class="seg sm" role="radiogroup">
+        <label><input type="radio" name="contact_pref" value="電話" checked><span>電話</span></label>
+        <label><input type="radio" name="contact_pref" value="LINE"><span>LINE</span></label>
+        <label><input type="radio" name="contact_pref" value="WhatsApp"><span>WhatsApp</span></label>
+      </div>
     </div>
     <div class="grid3">
       <label>乘客人數<select name="passengers"></select></label>
       <label>行李件數<select name="luggage"></select></label>
       <label>兒童座椅<select name="child_seat"><option value="0">不用</option><option>1</option><option>2</option></select></label>
     </div>
-    <label>車型
-      <select name="car_type"><option>轎車</option><option>休旅車</option><option>九人座</option></select>
-    </label>
+    <p class="hint car">車型：賓士 10 人座，最多可載 9 位乘客，大件行李也放得下。</p>
     <label>備註<textarea name="note" rows="2" maxlength="300" placeholder="例：有寵物、要停兩個點、行李有高爾夫球袋"></textarea></label>
     <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
   </section>
@@ -76,6 +87,7 @@
   <div id="doneLegs"></div>
   <p>司機核對截圖後會傳「預約確認」給您。<br>班機有異動，請直接在官方 LINE 留言或來電。</p>
   <a class="btn gold" id="doneLine" href="https://lin.ee/WhIHjBQ">回官方 LINE</a>
+  <a class="btn line" id="doneMe" href="/me/" hidden style="margin-top:10px">到會員中心看預約</a>
   <p class="fine" id="doneHint" hidden>按一下會自動帶入預約編號，送出後確認通知就會傳到 LINE。</p>
 </section>
 </main>
@@ -93,6 +105,7 @@
 
 <footer class="foot">系統製作　家群企業</footer>
 
+<datalist id="myAddr"></datalist>
 <template id="legTpl">
   <div class="flightOnly">
     <div class="grid2">
@@ -113,7 +126,7 @@
   </div>
   <div class="grid2">
     <label>縣市<select name="area"></select></label>
-    <label><span class="aLabel">上車地址</span><input name="address" autocomplete="street-address" maxlength="120" placeholder="新北市板橋區文化路一段 100 號"></label>
+    <label><span class="aLabel">上車地址</span><input name="address" list="myAddr" autocomplete="street-address" maxlength="120" placeholder="新北市板橋區文化路一段 100 號"></label>
   </div>
 </template>
 

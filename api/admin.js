@@ -8,7 +8,7 @@ import { body } from '../lib/http.js';
 import { estimate } from '../lib/eta.js';
 import { departGuess } from './eta.js';
 
-const COLS = 'eta_source,eta_km,code,created_at,status,service,trip_group,leg,name,phone,line_user_id,flight_no,flight_kind,airport,flight_time,start_at,end_at,address,area,passengers,luggage,child_seat,car_type,note,photos,travel_min,pickup_at,owner_note,is_sample';
+const COLS = 'phone2,line_id,whatsapp,contact_pref,eta_source,eta_km,code,created_at,status,service,trip_group,leg,name,phone,line_user_id,flight_no,flight_kind,airport,flight_time,start_at,end_at,address,area,passengers,luggage,child_seat,car_type,note,photos,travel_min,pickup_at,owner_note,is_sample';
 const withPlan = (b) => { const p = plan(b); return { ...b, plan: p }; };
 
 export default async function handler(req, res) {
@@ -18,6 +18,10 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const q = req.query || {};
+      if (q.members) {
+        const ms = await rest('luo_members?select=line_user_id,name,phone,phone2,line_id,whatsapp,contact_pref,booking_count,first_at,last_booking_at,addresses&order=last_booking_at.desc.nullslast&limit=300');
+        return res.status(200).json({ members: ms.map(({ line_user_id, ...m }) => ({ ...m, id: line_user_id.slice(-6) })) });
+      }
       if (q.code) {
         const [b] = await rest(`luo_bookings?code=eq.${encodeURIComponent(q.code)}&select=${COLS}`);
         if (!b) return res.status(404).json({ message: '找不到這筆' });

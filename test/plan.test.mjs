@@ -62,5 +62,18 @@ test('截圖路徑只收上傳通道發的格式，最多 10 張', () => {
 test('手機格式錯、沒姓名會擋', () => {
   const r = checkBooking({ name: '', phone: '123', legs: [{ service: 'charter', start_at: '2026-12-22T09:00', address: 'x' }] }, NOW);
   assert.ok(r.errors.includes('請填聯絡人姓名'));
-  assert.ok(r.errors.includes('手機號碼格式不對'));
+  assert.ok(r.errors.some((e) => e.startsWith('手機號碼格式不對')));
+});
+
+test('名片上的聯絡方式都能留：備用電話、LINE ID、WhatsApp、偏好', () => {
+  const leg = [{ service: 'charter', start_at: '2026-12-22T09:00', address: '台北車站' }];
+  const r = checkBooking({ ...base, legs: leg, phone2: '0982-686-494', line_id: 'luo0906', whatsapp: '+886 906 800 735', contact_pref: 'WhatsApp' }, NOW);
+  assert.equal(r.errors.length, 0);
+  assert.equal(r.data.phone2, '0982686494');
+  assert.equal(r.data.whatsapp, '+886906800735');
+  assert.equal(r.data.contact_pref, 'WhatsApp');
+  const bad = checkBooking({ ...base, legs: leg, contact_pref: 'WhatsApp' }, NOW);
+  assert.ok(bad.errors.some((e) => e.includes('WhatsApp')));
+  const intl = checkBooking({ ...base, phone: '+85291234567', legs: leg }, NOW);
+  assert.equal(intl.errors.length, 0);
 });

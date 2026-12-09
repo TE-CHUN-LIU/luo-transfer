@@ -6,6 +6,7 @@ import { readRaw, SITE } from '../lib/http.js';
 import { rest } from '../lib/supa.js';
 import { setOwner } from '../lib/owner.js';
 import { legLines } from '../lib/messages.js';
+import { memberToken, touchMember } from '../lib/member.js';
 
 export const config = { api: { bodyParser: false } };
 
@@ -29,7 +30,7 @@ function bookButton(text) {
 export const ANSWERS = {
   '預約': () => [bookButton('機場接送、包車都可以線上預約。\n填好班機並上傳訂位截圖，司機核對後回覆確認。')],
   '價目': () => [{ type: 'text', text: '車資依上下車地點、車型、時段計算。\n線上預約填好地址送出，司機會回覆報價，確認後才算成立。' }],
-  '車型': () => [{ type: 'text', text: '轎車：乘客 1–3 位、行李 2–3 件\n休旅車：乘客 1–4 位、行李 4–5 件\n九人座：乘客 5–8 位或行李多\n兒童座椅可加裝，預約時選即可。' }],
+  '車型': () => [{ type: 'text', text: '車型：賓士 10 人座\n最多可載 9 位乘客，全家出國、大件行李、高爾夫球袋都放得下。\n兒童座椅可加裝，預約時選即可。' }],
   '須知': () => [{ type: 'text', text: '1. 送機：國際線建議起飛前 2.5 小時到機場，國內線 1 小時。\n2. 接機：司機會留意班機落地時間，延誤也會等。\n3. 凌晨班機請特別確認日期，00:00 之後算隔天。\n4. 班機改時間請直接在這裡傳訊息。' }],
   '聯絡': () => [bookButton(`羅先生 ${PHONE()}\n也可以直接在這裡留言。`)],
 };
@@ -45,12 +46,28 @@ function match(text) {
   return null;
 }
 
+function memberCard(uid, text) {
+  const t = memberToken(uid);
+  return {
+    type: 'template', altText: '我的預約',
+    template: {
+      type: 'buttons', text: text.slice(0, 160),
+      actions: [
+        { type: 'uri', label: '打開會員中心', uri: `${SITE()}/me/#t=${t}` },
+        { type: 'uri', label: '預約新行程', uri: `${SITE()}/#t=${t}` },
+      ],
+    },
+  };
+}
+
 async function myBookings(uid) {
+  await touchMember(uid, {}).catch(() => {}); // 第一次按就建會員
   const now = new Date(Date.now() - 6 * 3600_000).toISOString();
-  const list = await rest(`luo_bookings?line_user_id=eq.${uid}&pickup_at=gte.${now}&status=neq.cancelled&select=*&order=pickup_at.asc&limit=5`);
-  if (!list.length) return [bookButton('目前沒有進行中的預約。\n送出預約後，把預約編號傳到這裡，之後的確認通知就會送到這個聊天室。')];
+  const list = await rest(`luo_bookings?line_user_id=eq.${uid}&pickup_at=gte.${now}&status=neq.cancelled&select=*&order=pickup_at.asc&limit=3`);
   const st = { pending: '待司機確認', confirmed: '已確認', done: '已完成' };
-  return [{ type: 'text', text: list.map((b) => [`${b.code}｜${st[b.status] || b.status}`, ...legLines(b).L].join('\n')).join('\n\n') }];
+  if (!list.length) return [memberCard(uid, '目前沒有進行中的預約。\n會員中心可以看搭乘紀錄，預約時資料自動帶入。')];
+  const sum = list.map((b) => [`${b.code}｜${st[b.status] || b.status}`, ...legLines(b).L.slice(0, 1)].join('\n')).join('\n\n');
+  return [{ type: 'text', text: sum }, memberCard(uid, `接下來有 ${list.length} 趟。完整時間、班機截圖、搭乘紀錄都在會員中心。`)];
 }
 
 async function bindBooking(uid, code) {
@@ -58,8 +75,9 @@ async function bindBooking(uid, code) {
   if (!rows.length) return [{ type: 'text', text: `找不到預約編號 ${code}，請確認後再傳一次，或直接來電 ${PHONE()}。` }];
   if (rows.some((r) => r.line_user_id && r.line_user_id !== uid)) return [{ type: 'text', text: '這個預約編號已經綁定在別的 LINE 帳號。' }];
   await rest(`luo_bookings?or=(code.eq.${code},trip_group.eq.${code})`, { method: 'PATCH', body: { line_user_id: uid, updated_at: new Date().toISOString() }, prefer: 'return=minimal' });
+  if (!rows[0].line_user_id) await touchMember(uid, { name: rows[0].name, phone: rows[0].phone, address: rows[0].address, count: 1 }).catch(() => {});
   const lines = rows.map((b) => legLines(b).L.join('\n')).join('\n\n');
-  return [{ type: 'text', text: `已收到 ${code}，之後的確認通知會傳到這裡。\n\n${lines}\n\n司機核對截圖後會再通知您上車時間。` }];
+  return [{ type: 'text', text: `已收到 ${code}，之後的確認通知會傳到這裡。\n\n${lines}\n\n司機核對截圖後會再通知您上車時間。` }, memberCard(uid, '已經幫您建好會員。下次預約按「預約新行程」，姓名電話地址會自動帶入。')];
 }
 
 async function handle(ev) {

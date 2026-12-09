@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>會員中心｜羅先生 機場接送</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="查看您的接送預約、上車時間與搭乘紀錄。">
+<meta name="theme-color" content="#121212">
+<meta name="back-dock" content="off">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/me/me.css">
+</head>
+<body>
+<header class="hero slim">
+  <p class="eyebrow">MR. LUO　會員中心</p>
+  <h1 id="hi">讀取中…</h1>
+  <p class="sub" id="stat"></p>
+</header>
+<main class="wrap">
+  <p class="err" id="err" role="alert"></p>
+  <div id="body" hidden>
+    <a class="btn gold big" id="newBook" href="/">預約新行程（資料自動帶入）</a>
+
+    <section class="card">
+      <h2>接下來的行程</h2>
+      <div id="up"></div>
+    </section>
+
+    <section class="card">
+      <h2>搭乘紀錄</h2>
+      <div id="past"></div>
+    </section>
+
+    <section class="card">
+      <h2>我的聯絡資料</h2>
+      <form id="pf">
+        <div class="grid2">
+          <label>姓名<input name="name" required maxlength="30"></label>
+          <label>手機<input name="phone" type="tel" inputmode="tel" required></label>
+        </div>
+        <div class="grid2">
+          <label>備用電話<input name="phone2" type="tel" inputmode="tel"></label>
+          <label>LINE ID<input name="line_id" autocapitalize="off" maxlength="40"></label>
+        </div>
+        <label>WhatsApp<input name="whatsapp" type="tel" inputmode="tel"></label>
+        <label>希望怎麼聯絡
+          <select name="contact_pref"><option>電話</option><option>LINE</option><option>WhatsApp</option></select>
+        </label>
+        <p class="fine" id="pmsg"></p>
+        <button class="btn line">儲存</button>
+      </form>
+      <h3 class="sm">常用地址</h3>
+      <ul class="addr" id="addr"></ul>
+    </section>
+
+    <section class="card">
+      <h2>要改時間或取消</h2>
+      <p class="hint">請直接回官方 LINE 留言，或打電話給司機，比較快。</p>
+      <div class="acts2">
+        <a class="btn line" id="tel" href="tel:0906800735">打給司機</a>
+        <a class="btn line" id="chat" href="https://lin.ee/WhIHjBQ">回 LINE 留言</a>
+      </div>
+    </section>
+  </div>
+</main>
+<footer class="foot">系統製作　家群企業</footer>
+<script type="module" src="/me/me.js"></script>
+</body>
+</html>
