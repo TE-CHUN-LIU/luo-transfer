@@ -47,7 +47,7 @@ async function load() {
   const j = await api(`/api/admin?from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}`);
   state.list = j.list; state.conflicts = j.conflicts;
   $('#pcount').textContent = j.pending || '';
-  $('#lineWarn').hidden = j.line;
+  $('#lineWarn').hidden = j.line; if (!j.line) $('#lineWarn').textContent = '官方 LINE 還沒接上：新預約不會推播到手機，客人也收不到確認訊息。網頁預約、行事曆照常可用。';
   $('#app').hidden = false;
   render();
   const b = /[#&]b=([A-Z0-9-]+)/.exec(location.hash); if (b) openDetail(b[1], false);
